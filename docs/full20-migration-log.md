@@ -124,3 +124,15 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: adapter/policy/stdio 3 passed; full non-Docker 334 passed,
   5 deselected; ruff and mypy passed (101 sources).
 - Status: complete.
+
+## Phase 8 - Worktree Isolation
+
+- s20 source: `code.py:176-276` Git/worktree lifecycle.
+- Targets: argv `GitRunner`, durable WorktreeStore/Record, manager and environment.
+- Migration classification: split/adapt.
+- Safety adaptation: validated names/realpaths, no shell Git, owner/task/base
+  recorded, dirty or ahead worktrees become kept and cannot be silently removed,
+  startup reconcile marks missing records.
+- Verification: unit/real Git lifecycle 2 passed; full non-Docker 336 passed,
+  5 deselected; ruff and mypy passed (104 sources).
+- Status: complete.
