@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -63,15 +64,50 @@ class AutonomousWorker:
                 continue
             if (
                 self.policy.require_worktree_for_write
-                and "write" in claimed.description.lower()
+                and "write" in claimed.effects
                 and claimed.worktree_id is None
             ):
-                self.tasks.update_status(claimed.id, "blocked", owner=self.worker_id)
+                claimed.status = "blocked"
+                claimed.owner = None
+                claimed.lease_until = None
+                claimed.result = "worktree required"
+                self.tasks.save(claimed)
                 return "worktree_required"
-            result = self.runner(claimed)
+            result_box: list[str] = []
+            error_box: list[BaseException] = []
+            runner_thread = threading.Thread(
+                target=self._run_runner, args=(claimed, result_box, error_box), daemon=True
+            )
+            runner_thread.start()
+            remaining = max(0.0, self.policy.max_runtime_seconds - (self.clock() - self.started_at))
+            runner_thread.join(remaining)
+            if runner_thread.is_alive() or self.cancelled:
+                claimed.status = "blocked"
+                claimed.result = "cancelled" if self.cancelled else "runtime deadline exceeded"
+                claimed.owner = None
+                claimed.lease_until = None
+                self.tasks.save(claimed)
+                return "cancelled" if self.cancelled else "timeout"
+            if error_box:
+                claimed.status = "blocked"
+                claimed.result = str(error_box[0])
+                claimed.owner = None
+                claimed.lease_until = None
+                self.tasks.save(claimed)
+                return "failed"
+            result = result_box[0]
             claimed.result = result
             claimed.status = "completed"
+            claimed.lease_until = None
             self.tasks.save(claimed)
             self.completed += 1
             return "completed"
         return "idle"
+
+    def _run_runner(
+        self, task: Task, result_box: list[str], error_box: list[BaseException]
+    ) -> None:
+        try:
+            result_box.append(self.runner(task))
+        except BaseException as exc:
+            error_box.append(exc)

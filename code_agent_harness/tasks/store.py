@@ -8,6 +8,10 @@ from code_agent_harness.persistence.json_store import JsonStore
 from code_agent_harness.tasks.models import Task, TaskStatus
 
 
+class VersionConflict(RuntimeError):
+    """Raised when a caller attempts to overwrite a newer task record."""
+
+
 class TaskStore:
     def __init__(self, root: Path) -> None:
         self.store = JsonStore(root / ".harness" / "tasks")
@@ -17,21 +21,38 @@ class TaskStore:
         title: str,
         description: str = "",
         blocked_by: list[str] | None = None,
+        effects: frozenset[str] | None = None,
     ) -> Task:
-        task = Task.create(title, description, blocked_by)
+        task = Task.create(title, description, blocked_by, effects)
         self.save(task)
         return task
 
     def save(self, task: Task) -> None:
+        with self.store.locked():
+            self._save_unlocked(task)
+
+    def _save_unlocked(self, task: Task) -> None:
+        current_version = 0
+        if self.store.path_for(task.id).exists():
+            current_version = int(self.store.read(task.id).get("version", 0))
+        if current_version != task.version:
+            raise VersionConflict(
+                f"Task {task.id} version changed: expected {task.version}, got {current_version}."
+            )
         task.updated_at = time.time()
-        task.version += 1
-        self.store.write(task.id, asdict(task))
+        task.version = current_version + 1
+        record = asdict(task)
+        record["effects"] = sorted(task.effects)
+        self.store.write(task.id, record)
 
     def get(self, task_id: str) -> Task:
-        return Task(**self.store.read(task_id))
+        record = self.store.read(task_id)
+        record["effects"] = frozenset(record.get("effects", ()))
+        return Task(**record)
 
     def list(self) -> list[Task]:
-        return [Task(**record) for record in self.store.list_records()]
+        return [Task(**{**record, "effects": frozenset(record.get("effects", ()))})
+                for record in self.store.list_records()]
 
     def update_status(self, task_id: str, status: TaskStatus, owner: str | None = None) -> Task:
         task = self.get(task_id)
@@ -46,12 +67,16 @@ class TaskStore:
             task = self.get(task_id)
             now = time.time()
             active_lease = task.lease_until is not None and task.lease_until > now
-            if task.status != "pending" or task.owner is not None or active_lease:
+            expired = task.lease_until is not None and task.lease_until <= now
+            if task.status not in ("pending", "in_progress") or (active_lease and not expired):
                 return None
+            if expired:
+                task.owner = None
+                task.lease_until = None
             task.status = "in_progress"
             task.owner = owner
             task.lease_until = now + lease_seconds
-            self.save(task)
+            self._save_unlocked(task)
             return task
 
     def renew(self, task_id: str, owner: str, lease_seconds: float = 60) -> Task:
@@ -60,5 +85,5 @@ class TaskStore:
             if task.owner != owner or task.status != "in_progress":
                 raise PermissionError("Only the active task owner can renew the lease.")
             task.lease_until = time.time() + lease_seconds
-            self.save(task)
+            self._save_unlocked(task)
             return task

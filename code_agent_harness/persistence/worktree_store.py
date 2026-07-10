@@ -30,6 +30,9 @@ class WorktreeStore:
     def get(self, record_id: str) -> WorktreeRecord:
         return WorktreeRecord(**self.store.read(record_id))
 
+    def delete(self, record_id: str) -> None:
+        self.store.path_for(record_id).unlink(missing_ok=True)
+
     def list(self) -> list[WorktreeRecord]:
         return [WorktreeRecord(**item) for item in self.store.list_records()]
 

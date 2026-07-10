@@ -7,16 +7,21 @@ from pathlib import Path
 from code_agent_harness.environment.git import GitRunner
 from code_agent_harness.environment.local import LocalEnvironment
 from code_agent_harness.persistence.worktree_store import WorktreeRecord, WorktreeStore
+from code_agent_harness.tasks.store import TaskStore
 
 
 class WorktreeManager:
     _name = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
 
-    def __init__(self, repository: Path, root: Path, store: WorktreeStore) -> None:
+    def __init__(
+        self, repository: Path, root: Path, store: WorktreeStore,
+        tasks: TaskStore | None = None,
+    ) -> None:
         self.repository = repository.resolve()
         self.root = root.resolve()
         self.store = store
         self.git = GitRunner(self.repository)
+        self.tasks = tasks
 
     def create(self, name: str, task_id: str, owner: str) -> WorktreeRecord:
         if not self._name.fullmatch(name):
@@ -38,6 +43,15 @@ class WorktreeManager:
             base,
         )
         self.store.save(record)
+        if self.tasks is not None:
+            try:
+                task = self.tasks.get(task_id)
+                task.worktree_id = record.id
+                self.tasks.save(task)
+            except Exception:
+                self.git.run("worktree", "remove", "--force", record.path)
+                self.store.delete(record.id)
+                raise
         return record
 
     def inspect(self, record_id: str) -> tuple[bool, int]:
