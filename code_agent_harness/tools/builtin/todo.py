@@ -35,5 +35,6 @@ class TodoUpdateTool:
         if in_progress > 1:
             return ToolResult(False, "only one todo may be in_progress")
         ctx.todos[:] = items
+        if ctx.todo_store is not None:
+            ctx.todo_store.replace(ctx.session_id, ctx.agent_id, items)
         return ToolResult(True, f"Updated {len(items)} todos", {"count": len(items)})
-

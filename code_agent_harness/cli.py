@@ -32,6 +32,7 @@ from code_agent_harness.runtime.errors import RecoveryConfig
 from code_agent_harness.runtime.loop import AgentLoop
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tasks.store import TaskStore
+from code_agent_harness.tasks.todo_store import TodoStore
 from code_agent_harness.tools.base import ToolContext
 from code_agent_harness.tools.builtin import register_builtin_tools
 from code_agent_harness.tools.dispatcher import ToolDispatcher
@@ -112,9 +113,17 @@ def build_loop(root: Path | None = None) -> AgentLoop:
     transcript = TranscriptStore(config.workspace.root, session.id)
     transcript.append("sandbox_metadata", config.sandbox.metadata())
     task_store = TaskStore(config.workspace.root)
+    todo_store = TodoStore(config.workspace.root)
     background = BackgroundJobManager(config.workspace.root, environment)
     mcp_registry = MCPRegistry()
-    tool_context = ToolContext(environment, task_store, background, mcp_registry)
+    tool_context = ToolContext(
+        environment,
+        task_store,
+        background,
+        mcp_registry,
+        todo_store=todo_store,
+        session_id=session.id,
+    )
     registry = ToolRegistry()
     registry.register_many(register_builtin_tools())
     hooks = HookManager()
@@ -144,6 +153,8 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         keep_recent_tool_results=config.context.keep_recent_tool_results,
         persist_threshold=config.context.persist_threshold,
         max_tool_result_budget=config.context.max_tool_result_budget,
+        todo_store=todo_store,
+        session_id=session.id,
     )
     recovery_config = RecoveryConfig(
         max_retries=config.runtime.max_retries,
@@ -152,7 +163,7 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         escalated_max_tokens=config.runtime.escalated_max_tokens,
         fallback_model=config.llm.fallback_model,
     )
-    return AgentLoop(
+    loop = AgentLoop(
         llm,
         context,
         dispatcher,
@@ -164,6 +175,8 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         recovery_config=recovery_config,
         default_max_tokens=config.runtime.default_max_tokens,
     )
+    hooks.run(HookType.SESSION_START, "*", {"session_id": session.id})
+    return loop
 
 
 def render_command(loop: AgentLoop, user_input: str) -> str | None:
@@ -266,6 +279,7 @@ def main() -> None:
             print(result.text)
         print(f"Transcript: {loop.transcript.path}")
     finally:
+        loop.hooks.run(HookType.SESSION_END, "*", {"session_id": loop.session.id})
         background = loop.dispatcher.context.background
         if background is not None:
             background.close()

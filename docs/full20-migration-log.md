@@ -70,3 +70,19 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: transaction/task/background/resume 10 passed; full non-Docker
   313 passed, 5 deselected; ruff and mypy passed (79 sources).
 - Status: complete.
+
+## Phase 4 - Complete Existing P1 Capabilities
+
+- s20 sources: tools/todo `code.py:379-497`, hooks `882-950`, compaction
+  `1060-1207`, prompt `360-378`, and memory prompt fragments.
+- Targets: tool validation/effects, persistent agent-scoped TodoStore, complete
+  session hook lifecycle and subprocess executor, token/invariant contracts,
+  ContextSection trust boundaries, and versioned MemoryCatalog.
+- Migration classification: split/adapt, except memory catalog reimplemented
+  because s20 has no safe pending/approval/provenance store.
+- Safety adaptation: invalid inputs stop before hooks/effects; untrusted context
+  is delimited and budgeted; orphan tool results fail validation; memory secrets
+  are rejected and candidates remain pending until explicit approval.
+- Verification: focused P1 96 passed; full non-Docker 322 passed, 5 deselected;
+  ruff and mypy passed (88 sources).
+- Status: complete.

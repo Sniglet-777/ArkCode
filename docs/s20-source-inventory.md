@@ -16,13 +16,13 @@ and test intent while routing production code into the formal package.
 | s01 loop | `code.py:1942-2060` | `call_llm`, `agent_loop` | `runtime/`, `llm/` | loop suites | split/adapt | complete Phase 1 |
 | s02 tools | `code.py:379-497,1717-1898` | handlers, tool pool | `tools/` | dispatcher suites | split/adapt | partial baseline |
 | s03 permission | `code.py:882-930` | `permission_hook` | `permissions/` | permission suites | adapt | complete Phase 2 |
-| s04 hooks | `code.py:882-950` | hook registry/trigger | `hooks/` | hook suites | adapt | partial baseline |
-| s05 todo | `code.py:460-497` | `_normalize_todos`, `run_todo_write` | `tasks/todo_store.py` | parent todo regression | adapt | partial baseline |
+| s04 hooks | `code.py:882-950` | hook registry/trigger | `hooks/` | hook suites | adapt | complete Phase 4 |
+| s05 todo | `code.py:460-497` | `_normalize_todos`, `run_todo_write` | `tasks/todo_store.py` | parent todo regression | adapt | complete Phase 4 |
 | s06 subagent | `code.py:1007-1059` | `spawn_subagent` | `agents/` | none | split/adapt | planned Phase 5 |
 | s07 skills | `code.py:290-359` | scan/list/load | `skills/` | none | adapt | planned Phase 5 |
-| s08 compact | `code.py:1060-1207` | budget/snip/micro/summary | `context/` | parent pair tests | adapt | partial baseline |
-| s09 memory | prompt/update sections | memory context | `memory/` | memory suites | split/adapt | planned Phase 4 |
-| s10 prompt | `code.py:360-378,1899-1925` | prompt/context assembly | `context/sources.py` | context suites | adapt | partial baseline |
+| s08 compact | `code.py:1060-1207` | budget/snip/micro/summary | `context/` | parent pair tests | adapt | complete Phase 4 |
+| s09 memory | prompt/update sections | memory context | `memory/` | memory suites | reimplement | complete Phase 4 |
+| s10 prompt | `code.py:360-378,1899-1925` | prompt/context assembly | `context/sources.py` | context suites | adapt | complete Phase 4 |
 | s11 recovery | `code.py:1208-1268,1942-2059` | retry/recovery | `runtime/` | recovery suites | adapt | complete Phase 1 |
 | s12 tasks | `code.py:71-175` | task CRUD/claim | `tasks/` | task suites | adapt | complete Phase 3 |
 | s13 background | `code.py:1269-1337` | start/collect | `background/` | background suites | split/adapt | complete Phase 3 |

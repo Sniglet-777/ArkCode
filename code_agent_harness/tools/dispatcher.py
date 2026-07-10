@@ -13,6 +13,7 @@ from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
 from code_agent_harness.tools.base import ToolContext, ToolResult
 from code_agent_harness.tools.registry import ToolRegistry
+from code_agent_harness.tools.validation import validate_input
 
 
 class ToolDispatcher:
@@ -42,6 +43,13 @@ class ToolDispatcher:
         tool = self.registry.get(name)
         if tool is None:
             return ToolResult(False, f"Unknown tool: {name}", {"tool": name})
+        validation_errors = validate_input(tool.input_schema, tool_input)
+        if validation_errors:
+            return ToolResult(
+                False,
+                "; ".join(validation_errors),
+                {"tool": name, "error_code": "invalid_input"},
+            )
 
         pre_payload = {"tool": name, "input": tool_input}
         for hook_result in self.hooks.run(HookType.PRE_TOOL_USE, name, pre_payload):

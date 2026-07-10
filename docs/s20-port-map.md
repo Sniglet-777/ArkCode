@@ -7,8 +7,8 @@
 | `code.py:882-950` | `permissions/`, `hooks/` | s03/s04 | split | broker outside policy; redacted payload | security/hooks | complete Phase 2 |
 | `code.py:290-359` | `skills/` | s07 | adapt | registry keys only; trusted roots | skills | queued |
 | `code.py:1007-1059` | `agents/` | s06 | adapt | child capability reduction and cancellation | subagents | queued |
-| `code.py:1060-1207` | `context/` | s08/s10 | adapt | internal block visitor and invariants | compaction/context | queued |
-| memory prompt fragments | `memory/` | s09 | reimplement | pending approval, scope, provenance | memory | queued |
+| `code.py:1060-1207` | `context/` | s08/s10 | adapt | internal block visitor and invariants | compaction/context | complete Phase 4 |
+| memory prompt fragments | `memory/` | s09 | reimplement | pending approval, scope, provenance | memory | complete Phase 4 |
 | `code.py:71-175` | `tasks/` | s12 | adapt | file lock, CAS version, lease | tasks/race | complete Phase 3 |
 | `code.py:1269-1337` | `background/` | s13 | adapt | durable state, cancel, reconcile | background/restart | complete Phase 3 |
 | `code.py:1338-1534` | `scheduler/` | s14 | split | no import daemon; FakeClock; fire idempotency | scheduler/restart | queued |
