@@ -3,13 +3,21 @@ import sys
 
 for line in sys.stdin:
     request = json.loads(line)
-    if request["method"] == "tools/list":
+    if "id" not in request:
+        continue
+    if request["method"] == "initialize":
+        result = {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "fake", "version": "1"},
+        }
+    elif request["method"] == "tools/list":
         result = {
             "tools": [
                 {
                     "name": "echo",
                     "description": "echo",
-                    "input_schema": {
+                    "inputSchema": {
                         "type": "object",
                         "properties": {"text": {"type": "string"}},
                         "required": ["text"],

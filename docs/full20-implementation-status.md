@@ -89,6 +89,10 @@ Phase 9 实际门禁结果：durable ack mailbox、worktree-gated team 与 scope
 状态机已实现；专项/隔离 4 passed，完整非 Docker 340 passed、5 deselected，
 ruff/mypy 通过。
 
+Phase 10 实际门禁结果：bounded autonomous worker、feature-gated HarnessFactory 和
+最终文档已实现；最终全量 347 passed、5 Docker 条件 skip，关键集成 13 passed，
+CLI smoke、ruff、mypy 112 源文件全部通过。
+
 ## 3. s01～s20 状态总表
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |

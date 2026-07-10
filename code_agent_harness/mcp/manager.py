@@ -32,6 +32,7 @@ class MCPManager:
         env = {key: os.environ[key] for key in config.env_allowlist if key in os.environ}
         client = StdioMCPClient(config.command, env, config.timeout)
         try:
+            client.initialize()
             descriptors = client.list_tools()
             self.registry.register(config.name, client)
             tools = MCPAdapter(self.registry).tools_for_server(config.name)

@@ -47,6 +47,21 @@ class StdioMCPClient:
                 raise RuntimeError(str(response["error"]))
             return response.get("result")
 
+    def initialize(self) -> None:
+        self._request(
+            "initialize",
+            {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": {"name": "code-agent-harness", "version": "0.1.0"},
+            },
+        )
+        assert self.process.stdin is not None
+        self.process.stdin.write(
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n"
+        )
+        self.process.stdin.flush()
+
     def list_tools(self) -> list[dict[str, Any]]:
         result = self._request("tools/list")
         tools = result.get("tools", []) if isinstance(result, dict) else []

@@ -36,8 +36,7 @@ class MCPAdapter:
             spec = ToolSpec(
                 name=f"mcp__{server}__{name}",
                 description=str(raw.get("description", "")),
-                input_schema=dict(raw.get("input_schema", {})),
+                input_schema=dict(raw.get("inputSchema", raw.get("input_schema", {}))),
             )
             tools.append(MCPTool(server, name, spec, self.registry))
         return tools
-

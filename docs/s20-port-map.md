@@ -13,10 +13,10 @@
 | `code.py:1269-1337` | `background/` | s13 | adapt | durable state, cancel, reconcile | background/restart | complete Phase 3 |
 | `code.py:1338-1534` | `scheduler/` | s14 | split | no import daemon; FakeClock; fire idempotency | scheduler/restart | complete Phase 6 |
 | `code.py:498-881` | `teams/`, `teams/protocols/` | s15/s16 | split | durable ack mailbox and explicit state machine | teams/protocols | complete Phase 9 |
-| `code.py:574-623` | `agents/worker.py` | s17 | adapt | no unbounded sleep; hard run budget | autonomy | queued |
+| `code.py:574-623` | `agents/worker.py` | s17 | adapt | no unbounded sleep; hard run budget | autonomy | complete Phase 10 |
 | `code.py:176-276` | `environment/git.py`, `environment/worktree.py` | s18 | split | argv Git, ownership, dirty keep | worktree lifecycle | complete Phase 8 |
 | `code.py:1535-1649` | `mcp/manager.py`, `mcp/transports/stdio.py` | s19 | split | minimal env, timeout, atomic publish, policy | MCP stdio/policy | complete Phase 7 |
-| `code.py:1629-2123` | `bootstrap.py`, `runtime/factory.py` | s20 | split | dependency injection and feature gates | factory/final matrix | queued |
+| `code.py:1629-2123` | `bootstrap.py`, `runtime/factory.py` | s20 | split | dependency injection and feature gates | factory/final matrix | complete Phase 10 |
 
 Migration modes mean:
 

@@ -148,3 +148,17 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: mailbox/protocol/isolation 4 passed; full non-Docker 340 passed,
   5 deselected; ruff and mypy passed (109 sources).
 - Status: complete.
+
+## Phase 10 - Autonomous Agent And Comprehensive Acceptance
+
+- s20 sources: idle/autonomy `code.py:574-623,2070-2087` and assembly
+  `1629-2123`.
+- Targets: `agents/worker.py`, `runtime/factory.py`, `bootstrap.py` and final docs.
+- Migration classification: split/adapt.
+- Safety adaptation: supervised finite step rather than unbounded sleep loop;
+  atomic TaskStore claim, hard task/runtime budgets, pause/cancel/heartbeat,
+  write-worktree requirement, feature dependency validation and safe defaults.
+- Final first full run: 347 passed, 5 Docker failures caused by socket permission.
+  Marker gating was repaired to probe `docker info`; final run is 347 passed,
+  5 explicitly skipped. Critical integration 13 passed; CLI/ruff/mypy passed.
+- Status: complete.
