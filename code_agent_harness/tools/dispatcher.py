@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from code_agent_harness.hooks.manager import HookManager
 from code_agent_harness.hooks.payloads import HookType
 from code_agent_harness.permissions.approval import (
@@ -11,7 +13,9 @@ from code_agent_harness.permissions.approval import (
 from code_agent_harness.permissions.decisions import Decision
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
-from code_agent_harness.runtime.execution_scope import ExecutionScope
+
+if TYPE_CHECKING:
+    from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.tools.base import ToolContext, ToolResult
 from code_agent_harness.tools.registry import ToolRegistry
 from code_agent_harness.tools.validation import validate_input
