@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-_LIMITS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 6))
+_LIMITS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
 
 
 def _matches(field: str, value: int, low: int, high: int) -> bool:
@@ -30,7 +30,12 @@ def cron_matches(expression: str, moment: datetime) -> bool:
     fields = expression.split()
     if len(fields) != 5:
         raise ValueError("cron expression must have five fields")
-    values = (moment.minute, moment.hour, moment.day, moment.month, moment.weekday())
+    # datetime: Monday=0; cron: Sunday=0 or 7, Monday=1.
+    cron_weekday = (moment.weekday() + 1) % 7
+    values = (moment.minute, moment.hour, moment.day, moment.month, cron_weekday)
+    fields[-1] = ",".join(
+        "0" if item.strip() == "7" else item for item in fields[-1].split(",")
+    )
     return all(
         _matches(field, value, low, high)
         for field, value, (low, high) in zip(fields, values, _LIMITS, strict=True)

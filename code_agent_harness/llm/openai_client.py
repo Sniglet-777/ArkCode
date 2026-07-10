@@ -14,14 +14,21 @@ from code_agent_harness.llm.base import (
     ToolResultBlock,
     ToolUseBlock,
 )
+from code_agent_harness.llm.models import blocks_from_legacy
 
 
 def _messages_to_openai(messages: list[Message]) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for message in messages:
-        text = "\n".join(block.text for block in message.blocks if isinstance(block, TextBlock))
-        uses = [block for block in message.blocks if isinstance(block, ToolUseBlock)]
-        tool_results = [block for block in message.blocks if isinstance(block, ToolResultBlock)]
+        # Compaction mutates the legacy blocks in place; rebuild the canonical view here.
+        blocks = (
+            blocks_from_legacy(message.raw_content_blocks)
+            if message.raw_content_blocks
+            else message.blocks
+        )
+        text = "\n".join(block.text for block in blocks if isinstance(block, TextBlock))
+        uses = [block for block in blocks if isinstance(block, ToolUseBlock)]
+        tool_results = [block for block in blocks if isinstance(block, ToolResultBlock)]
         if tool_results:
             for block in tool_results:
                 result.append(

@@ -31,6 +31,9 @@ class MCPManager:
             raise ValueError("Invalid MCP server configuration.")
         env = {key: os.environ[key] for key in config.env_allowlist if key in os.environ}
         client = StdioMCPClient(config.command, env, config.timeout)
+        previous_client = self.clients.get(config.name)
+        previous_registry = self.registry.servers.get(config.name)
+        previous_tools = dict(self.tools._tools)
         try:
             client.initialize()
             descriptors = client.list_tools()
@@ -39,8 +42,15 @@ class MCPManager:
             self.tools.replace_namespace(f"mcp__{config.name}__", tools)
         except Exception:
             client.close()
+            if previous_registry is None:
+                self.registry.unregister(config.name)
+            else:
+                self.registry.register(config.name, previous_registry)
+            self.tools._tools = previous_tools
             raise
         self.clients[config.name] = client
+        if previous_client is not None and previous_client is not client:
+            previous_client.close()
         return [str(item["name"]) for item in descriptors]
 
     def disconnect(self, name: str) -> None:

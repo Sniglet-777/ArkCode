@@ -29,5 +29,8 @@ def render_sections(sections: list[ContextSection]) -> str:
     rendered: list[str] = []
     for section in sorted(sections, key=lambda item: item.priority):
         content = section.content[: section.budget]
-        rendered.append(f"<{section.trust.value}:{section.name}>\n{content}\n</{section.name}>")
+        rendered.append(
+            f"<{section.trust.value}:{section.name}>\n{content}\n"
+            f"</{section.trust.value}:{section.name}>"
+        )
     return "\n\n".join(rendered)
