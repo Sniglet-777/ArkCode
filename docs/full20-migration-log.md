@@ -111,3 +111,16 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: focused/restart 4 passed; full non-Docker 332 passed,
   5 deselected; ruff and mypy passed (98 sources).
 - Status: complete.
+
+## Phase 7 - MCP Stdio
+
+- s20 source: `code.py:1535-1649` discovery/tool-pool assembly.
+- Targets: stdio JSON-RPC transport, MCP manager, atomic tool namespace replace,
+  lifecycle disconnect, and MCP policy default ASK.
+- Migration classification: split/adapt.
+- Safety adaptation: argv process launch, minimal allowlisted environment,
+  bounded request timeout, response id check, atomic publish after discovery,
+  disconnect revokes the complete server namespace.
+- Verification: adapter/policy/stdio 3 passed; full non-Docker 334 passed,
+  5 deselected; ruff and mypy passed (101 sources).
+- Status: complete.

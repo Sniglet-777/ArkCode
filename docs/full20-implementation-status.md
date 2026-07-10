@@ -77,6 +77,10 @@ Phase 5 实际门禁结果：trusted skill registry/load 与 bounded subagent su
 Phase 6 实际门禁结果：显式 durable scheduler、FakeClock 和 fire-key 幂等已实现；
 专项/重启 4 passed，完整非 Docker 332 passed、5 deselected，ruff/mypy 通过。
 
+Phase 7 实际门禁结果：stdio JSON-RPC、原子 namespace publish/disconnect 和 MCP
+默认 ASK 已实现；专项/集成 3 passed，完整非 Docker 334 passed、5 deselected，
+ruff/mypy 通过。
+
 ## 3. s01～s20 状态总表
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |

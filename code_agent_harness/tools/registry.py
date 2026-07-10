@@ -47,3 +47,14 @@ class ToolRegistry:
 
     def names(self) -> list[str]:
         return sorted(self._tools)
+
+    def replace_namespace(self, prefix: str, tools: Sequence[Tool]) -> None:
+        replacement = dict(self._tools)
+        for name in list(replacement):
+            if name.startswith(prefix):
+                del replacement[name]
+        for tool in tools:
+            if not tool.name.startswith(prefix):
+                raise ValueError("Dynamic tool is outside its namespace.")
+            replacement[tool.name] = tool
+        self._tools = replacement

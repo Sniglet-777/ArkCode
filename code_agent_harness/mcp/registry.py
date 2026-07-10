@@ -21,6 +21,8 @@ class MCPRegistry:
     def get(self, name: str) -> MCPClient:
         return self.servers[name]
 
+    def unregister(self, name: str) -> None:
+        self.servers.pop(name, None)
+
     def status(self) -> list[str]:
         return sorted(self.servers)
-

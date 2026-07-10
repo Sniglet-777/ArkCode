@@ -15,7 +15,7 @@
 | `code.py:498-881` | `teams/`, `teams/protocols/` | s15/s16 | split | durable ack mailbox and explicit state machine | teams/protocols | queued |
 | `code.py:574-623` | `agents/worker.py` | s17 | adapt | no unbounded sleep; hard run budget | autonomy | queued |
 | `code.py:176-276` | `environment/git.py`, `environment/worktree.py` | s18 | split | argv Git, ownership, dirty keep | worktree lifecycle | queued |
-| `code.py:1535-1649` | `mcp/manager.py`, `mcp/transports/stdio.py` | s19 | split | minimal env, timeout, atomic publish, policy | MCP stdio/policy | queued |
+| `code.py:1535-1649` | `mcp/manager.py`, `mcp/transports/stdio.py` | s19 | split | minimal env, timeout, atomic publish, policy | MCP stdio/policy | complete Phase 7 |
 | `code.py:1629-2123` | `bootstrap.py`, `runtime/factory.py` | s20 | split | dependency injection and feature gates | factory/final matrix | queued |
 
 Migration modes mean:

@@ -28,6 +28,12 @@ class PolicyEngine:
         self.default_write = Decision(default_write)
 
     def check_tool(self, tool_name: str, tool_input: dict[str, object]) -> PolicyDecision:
+        if tool_name.startswith("mcp__"):
+            return PolicyDecision(
+                Decision.ASK,
+                "External MCP tool requires explicit approval.",
+                "high",
+            )
         if tool_name in {"read_file", "write_file", "edit_file"}:
             raw_path = tool_input.get("path")
             if not isinstance(raw_path, str):
