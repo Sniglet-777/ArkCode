@@ -25,6 +25,7 @@ from code_agent_harness.hooks.payloads import HookResult, HookType
 from code_agent_harness.llm.base import LLMClient
 from code_agent_harness.mcp.adapter import MCPAdapter
 from code_agent_harness.mcp.registry import MCPRegistry
+from code_agent_harness.permissions.approval import InteractiveApprovalBroker
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
 from code_agent_harness.runtime.errors import RecoveryConfig
@@ -118,8 +119,20 @@ def build_loop(root: Path | None = None) -> AgentLoop:
     registry.register_many(register_builtin_tools())
     hooks = HookManager()
     _register_default_hooks(hooks)
-    policy = PolicyEngine(config.workspace.root)
-    dispatcher = ToolDispatcher(registry, tool_context, policy, hooks, transcript)
+    policy = PolicyEngine(
+        config.workspace.root,
+        default_shell=config.permissions.default_shell,
+        default_write=config.permissions.default_write,
+        network=config.permissions.network,
+    )
+    dispatcher = ToolDispatcher(
+        registry,
+        tool_context,
+        policy,
+        hooks,
+        transcript,
+        approval_broker=InteractiveApprovalBroker(),
+    )
     context = ContextManager(
         config.workspace.root,
         config.llm.model,

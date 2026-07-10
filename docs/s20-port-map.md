@@ -4,7 +4,7 @@
 |---|---|---|---|---|---|---|
 | `code.py:1942-2060` | `llm/models.py`, `runtime/loop.py` | s01/s11 | split | provider-neutral blocks; bounded scope | loop/adapter/recovery | complete Phase 1 |
 | `code.py:379-497,1717-1898` | `tools/` | s02/s05 | split | schema/effect metadata; unified policy | dispatcher/tool contracts | queued |
-| `code.py:882-950` | `permissions/`, `hooks/` | s03/s04 | split | broker outside policy; redacted payload | security/hooks | queued |
+| `code.py:882-950` | `permissions/`, `hooks/` | s03/s04 | split | broker outside policy; redacted payload | security/hooks | complete Phase 2 |
 | `code.py:290-359` | `skills/` | s07 | adapt | registry keys only; trusted roots | skills | queued |
 | `code.py:1007-1059` | `agents/` | s06 | adapt | child capability reduction and cancellation | subagents | queued |
 | `code.py:1060-1207` | `context/` | s08/s10 | adapt | internal block visitor and invariants | compaction/context | queued |

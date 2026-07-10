@@ -37,3 +37,20 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: adapter/runtime/recovery 62 passed; full non-Docker 298 passed,
   5 deselected; ruff and mypy passed (75 source files).
 - Status: complete.
+
+## Phase 2 - Permission, Approval, Paths, Shell, And Redaction
+
+- s20 source: `code.py:882-950` permission/hooks behavior.
+- Target: `permissions/approval.py`, configured PolicyEngine/ShellPolicy,
+  dispatcher broker integration, and `persistence/redaction.py`.
+- Migration classification: split/adapt; no string hook is treated as the sole
+  authorization boundary.
+- Safety adaptation: ASK grants bind request id, canonical input digest, and
+  expiry. Noninteractive execution denies. Transcript, artifact, and hook
+  payload persistence is recursively redacted. Backslash and symlink escapes
+  remain fail closed.
+- Repair rounds: one stable network-ASK reason string was restored after a
+  compatibility assertion; decision behavior did not change.
+- Verification: security/permission/hook/dispatcher 132 passed; CLI smoke exit
+  0; full non-Docker 304 passed, 5 deselected; ruff and mypy passed (77 sources).
+- Status: complete.

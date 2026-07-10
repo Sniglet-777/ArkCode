@@ -6,6 +6,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from code_agent_harness.persistence.redaction import Redactor
+
 
 @dataclass(frozen=True)
 class TranscriptEvent:
@@ -21,12 +23,13 @@ class TranscriptStore:
         self.session_id = session_id
         self.path = root / ".harness" / "sessions" / f"{session_id}.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.redactor = Redactor()
 
     def append(self, event_type: str, payload: dict[str, Any]) -> TranscriptEvent:
         event = TranscriptEvent(
             session_id=self.session_id,
             type=event_type,
-            payload=payload,
+            payload=self.redactor.redact(payload),
             ts=time.time(),
         )
         with self.path.open("a", encoding="utf-8") as handle:
@@ -41,4 +44,3 @@ class TranscriptStore:
             if line.strip():
                 events.append(TranscriptEvent(**json.loads(line)))
         return events
-

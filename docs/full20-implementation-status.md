@@ -60,6 +60,9 @@ Phase 1 实际门禁结果：provider-neutral typed blocks、OpenAI/Anthropic ad
 ExecutionScope/cancellation/budget 和 fallback request factory 已实现；专项 62 passed，
 完整非 Docker 298 passed、5 deselected，ruff/mypy 通过。
 
+Phase 2 实际门禁结果：ApprovalBroker、配置接线、路径 fail-closed 和统一脱敏已实现；
+安全专项 132 passed，完整非 Docker 304 passed、5 deselected，CLI smoke、ruff、mypy 通过。
+
 ## 3. s01～s20 状态总表
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |

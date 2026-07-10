@@ -1,16 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from code_agent_harness.hooks.manager import HookManager
 from code_agent_harness.hooks.payloads import HookType
+from code_agent_harness.permissions.approval import (
+    ApprovalBroker,
+    ApprovalRequest,
+    DenyApprovalBroker,
+    response_allows,
+)
 from code_agent_harness.permissions.decisions import Decision
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
 from code_agent_harness.tools.base import ToolContext, ToolResult
 from code_agent_harness.tools.registry import ToolRegistry
-
-ApprovalHandler = Callable[[str, dict[str, object], str], bool]
 
 
 class ToolDispatcher:
@@ -27,14 +29,14 @@ class ToolDispatcher:
         policy: PolicyEngine,
         hooks: HookManager,
         transcript: TranscriptStore | None = None,
-        approval_handler: ApprovalHandler | None = None,
+        approval_broker: ApprovalBroker | None = None,
     ) -> None:
         self.registry = registry
         self.context = context
         self.policy = policy
         self.hooks = hooks
         self.transcript = transcript
-        self.approval_handler = approval_handler
+        self.approval_broker = approval_broker or DenyApprovalBroker()
 
     def dispatch(self, name: str, tool_input: dict[str, object]) -> ToolResult:
         tool = self.registry.get(name)
@@ -63,10 +65,11 @@ class ToolDispatcher:
         if decision.decision == Decision.DENY:
             return ToolResult(False, decision.reason, {"risk": decision.risk})
         if decision.decision == Decision.ASK:
-            approved = False
-            if self.approval_handler is not None:
-                approved = self.approval_handler(name, tool_input, decision.reason)
-            if not approved:
+            request = ApprovalRequest.create(
+                name, tool_input, decision.reason, decision.risk
+            )
+            response = self.approval_broker.request(request)
+            if not response_allows(request, response):
                 return ToolResult(
                     False,
                     f"Approval required: {decision.reason}",

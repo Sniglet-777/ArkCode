@@ -15,7 +15,7 @@ and test intent while routing production code into the formal package.
 |---|---|---|---|---|---|---|
 | s01 loop | `code.py:1942-2060` | `call_llm`, `agent_loop` | `runtime/`, `llm/` | loop suites | split/adapt | complete Phase 1 |
 | s02 tools | `code.py:379-497,1717-1898` | handlers, tool pool | `tools/` | dispatcher suites | split/adapt | partial baseline |
-| s03 permission | `code.py:882-930` | `permission_hook` | `permissions/` | permission suites | adapt | partial baseline |
+| s03 permission | `code.py:882-930` | `permission_hook` | `permissions/` | permission suites | adapt | complete Phase 2 |
 | s04 hooks | `code.py:882-950` | hook registry/trigger | `hooks/` | hook suites | adapt | partial baseline |
 | s05 todo | `code.py:460-497` | `_normalize_todos`, `run_todo_write` | `tasks/todo_store.py` | parent todo regression | adapt | partial baseline |
 | s06 subagent | `code.py:1007-1059` | `spawn_subagent` | `agents/` | none | split/adapt | planned Phase 5 |

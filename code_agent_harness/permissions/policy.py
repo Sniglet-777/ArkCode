@@ -15,16 +15,27 @@ class PolicyEngine:
     其他工具 → 默认 ALLOW
     """
 
-    def __init__(self, workspace: Path) -> None:
+    def __init__(
+        self,
+        workspace: Path,
+        *,
+        default_shell: str = "allow",
+        default_write: str = "allow",
+        network: str = "ask",
+    ) -> None:
         self.path_policy = PathPolicy(workspace)
-        self.shell_policy = ShellPolicy()
+        self.shell_policy = ShellPolicy(default_shell=default_shell, network=network)
+        self.default_write = Decision(default_write)
 
     def check_tool(self, tool_name: str, tool_input: dict[str, object]) -> PolicyDecision:
         if tool_name in {"read_file", "write_file", "edit_file"}:
             raw_path = tool_input.get("path")
             if not isinstance(raw_path, str):
                 return PolicyDecision(Decision.DENY, "Tool input requires string path.", "medium")
-            return self.path_policy.check(raw_path, write=tool_name != "read_file")
+            path_decision = self.path_policy.check(raw_path, write=tool_name != "read_file")
+            if path_decision.decision != Decision.ALLOW or tool_name == "read_file":
+                return path_decision
+            return PolicyDecision(self.default_write, "Configured write policy.", "medium")
         if tool_name in {"run_shell", "background_run"}:
             command = tool_input.get("command")
             if not isinstance(command, str):
