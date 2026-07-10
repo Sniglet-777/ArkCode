@@ -24,6 +24,7 @@ class TaskStore:
 
     def save(self, task: Task) -> None:
         task.updated_at = time.time()
+        task.version += 1
         self.store.write(task.id, asdict(task))
 
     def get(self, task_id: str) -> Task:
@@ -39,3 +40,25 @@ class TaskStore:
             task.owner = owner
         self.save(task)
         return task
+
+    def claim(self, task_id: str, owner: str, lease_seconds: float = 60) -> Task | None:
+        with self.store.locked():
+            task = self.get(task_id)
+            now = time.time()
+            active_lease = task.lease_until is not None and task.lease_until > now
+            if task.status != "pending" or task.owner is not None or active_lease:
+                return None
+            task.status = "in_progress"
+            task.owner = owner
+            task.lease_until = now + lease_seconds
+            self.save(task)
+            return task
+
+    def renew(self, task_id: str, owner: str, lease_seconds: float = 60) -> Task:
+        with self.store.locked():
+            task = self.get(task_id)
+            if task.owner != owner or task.status != "in_progress":
+                raise PermissionError("Only the active task owner can renew the lease.")
+            task.lease_until = time.time() + lease_seconds
+            self.save(task)
+            return task

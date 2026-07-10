@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from code_agent_harness.environment.base import ProcessResult
 from code_agent_harness.environment.process import ProcessRunner
+from code_agent_harness.environment.transaction import ChangeSet
 from code_agent_harness.environment.workspace import WorkspacePathResolver
 
 _EXCLUDED_DIRS: set[str] = {
@@ -43,6 +45,9 @@ class LocalEnvironment:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
 
+    def begin_change_set(self) -> ChangeSet:
+        return ChangeSet(self.workspace)
+
     def list_files(self) -> list[str]:
         result: list[str] = []
         for path in sorted(self.workspace.rglob("*")):
@@ -80,3 +85,8 @@ class LocalEnvironment:
 
     def run_process(self, command: str, timeout: int = 120) -> ProcessResult:
         return self._runner.run(command, timeout=timeout)
+
+    def run_process_cancellable(
+        self, command: str, timeout: int, cancellation: threading.Event
+    ) -> ProcessResult:
+        return self._runner.run_cancellable(command, timeout, cancellation)

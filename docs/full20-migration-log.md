@@ -54,3 +54,19 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: security/permission/hook/dispatcher 132 passed; CLI smoke exit
   0; full non-Docker 304 passed, 5 deselected; ruff and mypy passed (77 sources).
 - Status: complete.
+
+## Phase 3 - ChangeSet, Checkpoint, Resume, And Durable State
+
+- s20 source: task `code.py:71-175` and background `code.py:1269-1337`.
+- Target: `environment/transaction.py`, `persistence/checkpoint.py`, locked
+  JsonStore, versioned/leased TaskStore, and durable BackgroundJobManager.
+- Migration classification: split/adapt.
+- Safety adaptation: atomic replace and before-image rollback; schema-gated
+  provider-neutral checkpoint; fcntl/thread lock CAS claim; startup running jobs
+  reconcile to LOST; cancellable local process groups use finite TERM/KILL waits.
+- Repair rounds: a full regression warning exposed an uncaught process-launch
+  error in a worker thread. It is now normalized to FAILED and manager close
+  cancels/joins active workers; the clean rerun produced no warning.
+- Verification: transaction/task/background/resume 10 passed; full non-Docker
+  313 passed, 5 deselected; ruff and mypy passed (79 sources).
+- Status: complete.

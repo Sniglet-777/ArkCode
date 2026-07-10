@@ -24,8 +24,8 @@ and test intent while routing production code into the formal package.
 | s09 memory | prompt/update sections | memory context | `memory/` | memory suites | split/adapt | planned Phase 4 |
 | s10 prompt | `code.py:360-378,1899-1925` | prompt/context assembly | `context/sources.py` | context suites | adapt | partial baseline |
 | s11 recovery | `code.py:1208-1268,1942-2059` | retry/recovery | `runtime/` | recovery suites | adapt | complete Phase 1 |
-| s12 tasks | `code.py:71-175` | task CRUD/claim | `tasks/` | task suites | adapt | planned Phase 3 |
-| s13 background | `code.py:1269-1337` | start/collect | `background/` | background suites | split/adapt | planned Phase 3 |
+| s12 tasks | `code.py:71-175` | task CRUD/claim | `tasks/` | task suites | adapt | complete Phase 3 |
+| s13 background | `code.py:1269-1337` | start/collect | `background/` | background suites | split/adapt | complete Phase 3 |
 | s14 cron | `code.py:1338-1534` | parser/store/daemon | `scheduler/` | none | split/adapt | planned Phase 6 |
 | s15 teams | `code.py:498-830` | bus/teammate lifecycle | `teams/` | none | split/adapt | planned Phase 9 |
 | s16 protocols | `code.py:526-573,831-881` | protocol state/requests | `teams/protocols/` | none | split/adapt | planned Phase 9 |

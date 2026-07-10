@@ -266,6 +266,9 @@ def main() -> None:
             print(result.text)
         print(f"Transcript: {loop.transcript.path}")
     finally:
+        background = loop.dispatcher.context.background
+        if background is not None:
+            background.close()
         environment = loop.dispatcher.context.environment
         close = getattr(environment, "close", None)
         if callable(close):

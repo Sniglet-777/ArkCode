@@ -12,6 +12,7 @@ from code_agent_harness.environment.docker_client import (
 )
 from code_agent_harness.environment.health import SandboxHealthCheck
 from code_agent_harness.environment.sandbox_config import SandboxConfig
+from code_agent_harness.environment.transaction import ChangeSet
 from code_agent_harness.environment.workspace import WorkspacePathResolver
 
 
@@ -147,6 +148,9 @@ class DockerEnvironment:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
 
+    def begin_change_set(self) -> ChangeSet:
+        return ChangeSet(self.workspace)
+
     def list_files(self) -> list[str]:
         result: list[str] = []
         for path in sorted(self.workspace.rglob("*")):
@@ -183,6 +187,13 @@ class DockerEnvironment:
         return matches
 
     def run_process(self, command: str, timeout: int = 120) -> ProcessResult:
+        return self._runner.run(command, timeout=timeout)
+
+    def run_process_cancellable(
+        self, command: str, timeout: int, cancellation: threading.Event
+    ) -> ProcessResult:
+        if cancellation.is_set():
+            return ProcessResult(130, "", "Command cancelled.")
         return self._runner.run(command, timeout=timeout)
 
     def close(self) -> None:

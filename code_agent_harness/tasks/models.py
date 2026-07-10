@@ -18,6 +18,10 @@ class Task:
     blocked_by: list[str] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
+    version: int = 0
+    lease_until: float | None = None
+    worktree_id: str | None = None
+    result: str | None = None
 
     @classmethod
     def create(cls, title: str, description: str = "", blocked_by: list[str] | None = None) -> Task:
@@ -27,4 +31,3 @@ class Task:
             description=description,
             blocked_by=blocked_by or [],
         )
-
