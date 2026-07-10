@@ -225,7 +225,7 @@ class AgentLoop:
                     {"id": call.id, "tool": call.name, "input": call.input},
                 )
                 tool_result = self.dispatcher.dispatch(call.name, call.input)
-                tool_result_blocks = [{
+                tool_result_blocks: list[dict[str, object]] = [{
                     "type": "tool_result",
                     "tool_use_id": call.id,
                     "content": tool_result.content,

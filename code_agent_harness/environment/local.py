@@ -6,7 +6,6 @@ from code_agent_harness.environment.base import ProcessResult
 from code_agent_harness.environment.process import ProcessRunner
 from code_agent_harness.environment.workspace import WorkspacePathResolver
 
-
 _EXCLUDED_DIRS: set[str] = {
     "node_modules",
     ".git",

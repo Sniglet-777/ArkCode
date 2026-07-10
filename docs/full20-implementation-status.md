@@ -4,7 +4,7 @@
 >
 > 本文件是实施看板和阶段门禁。完整接口与逐课验收定义见 `docs/完整20课能力规格.md`。
 >
-> 当前阶段只完成设计文档，未修改 Python 运行时代码。
+> Phase 0 已于 2026-07-10 实施并通过门禁；后续 Phase 仍以本文件定义为准。
 
 ## 1. 状态口径
 
@@ -29,7 +29,7 @@
 
 ### 2.2 测试基线
 
-能力审计时的真实结果：
+能力审计时的原始结果：
 
 ```text
 pytest -q
@@ -46,6 +46,15 @@ HARNESS_PROVIDER=fake pytest -q -m 'not docker'
 3. 2 个 security 测试暴露 POSIX 下 Windows 反斜杠 traversal 未拒绝，这是必须修复的真实缺口。
 
 实施门禁：现有已通过测试不得回归；Phase 0 首先消除测试环境污染并让非 Docker suite 全绿，Phase 2 修复安全负向用例。Docker 测试只能在有权限的 runner 上作为条件门禁。
+
+Phase 0 实际门禁结果：
+
+```text
+HARNESS_PROVIDER=fake pytest -q -m 'not docker'
+291 passed, 5 deselected
+ruff: passed
+mypy: passed (72 source files)
+```
 
 ## 3. s01～s20 状态总表
 
