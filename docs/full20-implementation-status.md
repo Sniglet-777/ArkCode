@@ -97,26 +97,26 @@ CLI smoke、ruff、mypy 112 源文件全部通过。
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |
 |---|---|---|---|---|---|
-| s01 | Agent Loop | 部分实现 | `runtime/loop.py`; provider raw block 泄漏、无 resume/cancel | P0-1/P0-3 | 无 |
-| s02 | Tool Use | 部分实现 | 14 工具和 dispatcher 可用；无统一 schema/effect contract | P0-1/P1-4 | s01 neutral model |
-| s03 | Permission | 部分实现 | allow/deny 有效；ASK 无 broker；路径负测失败 | P0-2 | s02 effect metadata |
-| s04 | Hooks | 部分实现 | 四类调用；SessionStart/End/no-op executor | P1-4 | events/redaction |
-| s05 | TodoWrite | 部分实现 | session 内列表；未注入/展示/持久 | P1-4 | context source/session id |
-| s06 | Subagent | 未实现 | 无 `agents/` | P2-5 | s01/s02/s03 + scope/cancel/checkpoint |
-| s07 | Skill Loading | 未实现 | 无 registry/tool | P2-5 | s10 source + s02 registry |
-| s08 | Context Compact | 部分实现 | 四层管线存在；字符预算/异常/聚合缺口 | P1-4 | provider-neutral blocks/redaction |
-| s09 | Memory | 部分实现 | 单文件全量注入；无 selection/extraction/consolidation | P1-4 | context budget/redaction/checkpoint |
-| s10 | System Prompt | 已完整实现 | `PromptBuilder`/`ContextManager` 动态组装 | P1-4 扩展 | provider-neutral source contract |
-| s11 | Error Recovery | 部分实现 | retry/compact/continuation；fallback model 未生效 | P0-1/P1-4 | request factory/checkpoint |
-| s12 | Task System | 部分实现 | JSON task/依赖；无 CAS claim/lease/cycle | P0-3/P1-4 | durable transaction/agent identity |
-| s13 | Background Tasks | 部分实现 | daemon thread/artifact/通知；无持久/cancel/reconcile | P0-3/P1-4 | durable store/cancellation |
-| s14 | Cron Scheduler | 未实现 | 无 `scheduler/` | P2-6 | s11/s12/s13 + resume/FakeClock |
-| s15 | Agent Teams | 未实现 | 无 `teams/` | P3-9 | s06/s12/s18 + reliable mailbox |
-| s16 | Team Protocols | 未实现 | 无 protocol state | P3-9 | s15 + checkpoint |
-| s17 | Autonomous Agents | 未实现 | 无 worker/heartbeat/budget loop | P3-10 | s12/s15/s16/s18 + budgets |
-| s18 | Worktree Isolation | 只有设计 | `详细设计.md` 仅列未来 Environment | P2-8 | safe Git/approval/task transaction |
-| s19 | MCP Plugin | 部分实现 | mock adapter 可用；CLI 特例注册、无 transport/policy | P2-7 | dynamic registry + ASK/redaction |
-| s20 | Comprehensive Harness | 部分实现 | `cli.build_loop()` 只组装单 Agent 子集 | P3-10 | 各 feature gate 验收完成 |
+| s01 | Agent Loop | 已完整实现 | typed blocks/scope/cancel/budgets | Phase 1 | 已验收 |
+| s02 | Tool Use | 已完整实现 | schema/effect/dispatcher | Phase 4 | 已验收 |
+| s03 | Permission | 已完整实现 | broker/path/shell/redaction | Phase 2 | 已验收 |
+| s04 | Hooks | 已完整实现 | six events/subprocess executor | Phase 4 | 已验收 |
+| s05 | TodoWrite | 已完整实现 | durable agent-scoped store/prompt | Phase 4 | 已验收 |
+| s06 | Subagent | 已完整实现 | bounded reduced-scope supervisor | Phase 5 | 已验收 |
+| s07 | Skill Loading | 已完整实现 | trusted key-only registry/load | Phase 5 | 已验收 |
+| s08 | Context Compact | 已完整实现 | layers/token/pair invariant | Phase 4 | 已验收 |
+| s09 | Memory | 已完整实现 | pending/approve/scope/provenance | Phase 4 | 已验收 |
+| s10 | System Prompt | 已完整实现 | bounded trust ContextSection | Phase 4 | 已验收 |
+| s11 | Error Recovery | 已完整实现 | bounded retry/real fallback request | Phase 1 | 已验收 |
+| s12 | Task System | 已完整实现 | durable version/CAS/lease | Phase 3 | 已验收 |
+| s13 | Background Tasks | 已完整实现 | durable/cancel/reconcile/join | Phase 3 | 已验收 |
+| s14 | Cron Scheduler | 已完整实现 | FakeClock/durable fire id | Phase 6 | 已验收 |
+| s15 | Agent Teams | 已完整实现 | identity/worktree gate/mailbox | Phase 9 | 已验收 |
+| s16 | Team Protocols | 已完整实现 | scoped durable state machine | Phase 9 | 已验收 |
+| s17 | Autonomous Agents | 已完整实现 | finite step/budgets/pause/cancel | Phase 10 | 已验收 |
+| s18 | Worktree Isolation | 已完整实现 | argv Git/dirty keep/reconcile | Phase 8 | 已验收 |
+| s19 | MCP Plugin | 已完整实现 | stdio initialize/publish/policy | Phase 7 | 已验收 |
+| s20 | Comprehensive Harness | 已完整实现 | FeatureSet/HarnessFactory/final gates | Phase 10 | 已验收 |
 
 ## 4. 依赖顺序与禁止并行项
 

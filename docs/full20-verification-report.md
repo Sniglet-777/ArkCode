@@ -31,6 +31,23 @@ The five skips are Docker integration tests. `docker info` failed because this
 WSL user lacks access to `unix:///var/run/docker.sock`; tests are not mocked or
 reported as passed.
 
+## Phase Commits
+
+| Stage | Commit |
+|---|---|
+| Bootstrap report | `085ebf5` |
+| Phase 0 | `55a8a14` |
+| Phase 1 | `9f1ecca` |
+| Phase 2 | `e5020d0` |
+| Phase 3 | `786170f` |
+| Phase 4 | `69ec5ab` |
+| Phase 5 | `e675ac5` |
+| Phase 6 | `1a0db5c` |
+| Phase 7 | `28b9c6a` |
+| Phase 8 | `e15a292` |
+| Phase 9 | `a45d32a` |
+| Phase 10 | `a6e127d` |
+
 ## Migration Accounting
 
 Classification applies to target Python files with substantive s20 behavior;
