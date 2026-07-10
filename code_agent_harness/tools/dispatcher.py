@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from code_agent_harness.hooks.manager import HookManager
+from code_agent_harness.hooks.payloads import HookType
+from code_agent_harness.permissions.decisions import Decision
+from code_agent_harness.permissions.policy import PolicyEngine
+from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.registry import ToolRegistry
+
+ApprovalHandler = Callable[[str, dict[str, object], str], bool]
+
+
+class ToolDispatcher:
+    """工具调度器：协调钩子、权限策略、工具执行和日志记录。
+
+    执行流程：PreToolUse 钩子 → 权限策略检查 → 工具执行 → PostToolUse 钩子 → transcript 记录。
+    任何环节返回 allow=False 或 DENY 都会阻断后续执行。
+    """
+
+    def __init__(
+        self,
+        registry: ToolRegistry,
+        context: ToolContext,
+        policy: PolicyEngine,
+        hooks: HookManager,
+        transcript: TranscriptStore | None = None,
+        approval_handler: ApprovalHandler | None = None,
+    ) -> None:
+        self.registry = registry
+        self.context = context
+        self.policy = policy
+        self.hooks = hooks
+        self.transcript = transcript
+        self.approval_handler = approval_handler
+
+    def dispatch(self, name: str, tool_input: dict[str, object]) -> ToolResult:
+        tool = self.registry.get(name)
+        if tool is None:
+            return ToolResult(False, f"Unknown tool: {name}", {"tool": name})
+
+        pre_payload = {"tool": name, "input": tool_input}
+        for hook_result in self.hooks.run(HookType.PRE_TOOL_USE, name, pre_payload):
+            if not hook_result.allow:
+                return ToolResult(
+                    False,
+                    hook_result.reason or "Blocked by hook.",
+                    {"hook": "PreToolUse"},
+                )
+
+        decision = self.policy.check_tool(name, tool_input)
+        if self.transcript is not None:
+            self.transcript.append(
+                "permission_decision",
+                {
+                    "tool": name,
+                    "decision": decision.decision.value,
+                    "reason": decision.reason,
+                },
+            )
+        if decision.decision == Decision.DENY:
+            return ToolResult(False, decision.reason, {"risk": decision.risk})
+        if decision.decision == Decision.ASK:
+            approved = False
+            if self.approval_handler is not None:
+                approved = self.approval_handler(name, tool_input, decision.reason)
+            if not approved:
+                return ToolResult(
+                    False,
+                    f"Approval required: {decision.reason}",
+                    {"risk": decision.risk},
+                )
+
+        try:
+            tool_result = tool.run(tool_input, self.context)
+        except Exception as exc:
+            tool_result = ToolResult(False, f"Tool failed: {exc}", {"tool": name})
+
+        self.hooks.run(
+            HookType.POST_TOOL_USE,
+            name,
+            {"tool": name, "input": tool_input, "result": tool_result.content},
+        )
+        if self.transcript is not None:
+            self.transcript.append(
+                "tool_result",
+                {
+                    "tool": name,
+                    "ok": tool_result.ok,
+                    "content": tool_result.content,
+                    "metadata": tool_result.metadata,
+                },
+            )
+        return tool_result

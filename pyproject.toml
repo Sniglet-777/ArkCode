@@ -1,0 +1,44 @@
+[project]
+name = "code-agent-harness"
+version = "0.1.0"
+description = "A lightweight runtime harness for code-oriented LLM agents."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+anthropic = [
+  "anthropic>=0.25.0",
+  "python-dotenv>=1.0.0",
+]
+dev = [
+  "mypy>=1.8",
+  "pytest>=8",
+  "ruff>=0.5",
+]
+
+[project.scripts]
+code-agent-harness = "code_agent_harness.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+  "docker: tests that require a Docker daemon",
+  "integration: tests that exercise external runtime integrations",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+files = ["code_agent_harness"]
+exclude = ["docs", "tests", "benchmark.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+include = ["code_agent_harness/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

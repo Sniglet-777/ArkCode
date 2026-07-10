@@ -1,0 +1,26 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from code_agent_harness.mcp.client import MCPClient
+
+
+@dataclass(frozen=True)
+class MCPServerConfig:
+    name: str
+    command: str = "mock"
+
+
+class MCPRegistry:
+    def __init__(self) -> None:
+        self.servers: dict[str, MCPClient] = {}
+
+    def register(self, name: str, client: MCPClient) -> None:
+        self.servers[name] = client
+
+    def get(self, name: str) -> MCPClient:
+        return self.servers[name]
+
+    def status(self) -> list[str]:
+        return sorted(self.servers)
+

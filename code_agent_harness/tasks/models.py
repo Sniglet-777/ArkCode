@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Literal
+
+TaskStatus = Literal["pending", "in_progress", "blocked", "completed"]
+
+
+@dataclass
+class Task:
+    id: str
+    title: str
+    description: str = ""
+    status: TaskStatus = "pending"
+    owner: str | None = None
+    blocked_by: list[str] = field(default_factory=list)
+    created_at: float = field(default_factory=time.time)
+    updated_at: float = field(default_factory=time.time)
+
+    @classmethod
+    def create(cls, title: str, description: str = "", blocked_by: list[str] | None = None) -> Task:
+        return cls(
+            id=f"task_{uuid.uuid4().hex[:8]}",
+            title=title,
+            description=description,
+            blocked_by=blocked_by or [],
+        )
+
