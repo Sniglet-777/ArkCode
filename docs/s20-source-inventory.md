@@ -26,7 +26,7 @@ and test intent while routing production code into the formal package.
 | s11 recovery | `code.py:1208-1268,1942-2059` | retry/recovery | `runtime/` | recovery suites | adapt | complete Phase 1 |
 | s12 tasks | `code.py:71-175` | task CRUD/claim | `tasks/` | task suites | adapt | complete Phase 3 |
 | s13 background | `code.py:1269-1337` | start/collect | `background/` | background suites | split/adapt | complete Phase 3 |
-| s14 cron | `code.py:1338-1534` | parser/store/daemon | `scheduler/` | none | split/adapt | planned Phase 6 |
+| s14 cron | `code.py:1338-1534` | parser/store/daemon | `scheduler/` | restart/idempotency | split/adapt | complete Phase 6 |
 | s15 teams | `code.py:498-830` | bus/teammate lifecycle | `teams/` | none | split/adapt | planned Phase 9 |
 | s16 protocols | `code.py:526-573,831-881` | protocol state/requests | `teams/protocols/` | none | split/adapt | planned Phase 9 |
 | s17 autonomy | `code.py:574-623,2070-2087` | idle poll/autorun | `agents/worker.py` | none | split/adapt | planned Phase 10 |

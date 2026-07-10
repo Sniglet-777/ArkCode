@@ -99,3 +99,15 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: focused/integration 6 passed; full non-Docker 328 passed,
   5 deselected; ruff and mypy passed (92 sources).
 - Status: complete.
+
+## Phase 6 - Durable Cron
+
+- s20 source: `code.py:1338-1534` parser/store/scheduler.
+- Target: `scheduler/` clock, parser, models, store, and explicit engine.
+- Migration classification: split/adapt.
+- Safety adaptation: no import-time thread or real sleep; injected clock, bounded
+  run budget, durable trigger before execution, deterministic fire id prevents
+  duplicate execution across restart.
+- Verification: focused/restart 4 passed; full non-Docker 332 passed,
+  5 deselected; ruff and mypy passed (98 sources).
+- Status: complete.

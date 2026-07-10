@@ -74,6 +74,9 @@ token/invariant 和审批式 memory catalog 已实现；专项 96 passed，完�
 Phase 5 实际门禁结果：trusted skill registry/load 与 bounded subagent supervisor 已实现；
 专项/集成 6 passed，完整非 Docker 328 passed、5 deselected，ruff/mypy 通过。
 
+Phase 6 实际门禁结果：显式 durable scheduler、FakeClock 和 fire-key 幂等已实现；
+专项/重启 4 passed，完整非 Docker 332 passed、5 deselected，ruff/mypy 通过。
+
 ## 3. s01～s20 状态总表
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |
