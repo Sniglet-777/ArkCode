@@ -86,3 +86,16 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: focused P1 96 passed; full non-Docker 322 passed, 5 deselected;
   ruff and mypy passed (88 sources).
 - Status: complete.
+
+## Phase 5 - Skill Loading And Subagent
+
+- s20 sources: skills `code.py:290-359`; subagent `1007-1059`.
+- Targets: `skills/registry.py` and `agents/supervisor.py`.
+- Migration classification: adapt/split.
+- Safety adaptation: trusted-root realpath scan, registry-key loading, body not
+  included in catalog, requested tools must fit scope; child capabilities only
+  shrink, recursion/child count are bounded, cancellation is inherited, and
+  parent receives a structured summary rather than child history.
+- Verification: focused/integration 6 passed; full non-Docker 328 passed,
+  5 deselected; ruff and mypy passed (92 sources).
+- Status: complete.

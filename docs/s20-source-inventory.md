@@ -18,8 +18,8 @@ and test intent while routing production code into the formal package.
 | s03 permission | `code.py:882-930` | `permission_hook` | `permissions/` | permission suites | adapt | complete Phase 2 |
 | s04 hooks | `code.py:882-950` | hook registry/trigger | `hooks/` | hook suites | adapt | complete Phase 4 |
 | s05 todo | `code.py:460-497` | `_normalize_todos`, `run_todo_write` | `tasks/todo_store.py` | parent todo regression | adapt | complete Phase 4 |
-| s06 subagent | `code.py:1007-1059` | `spawn_subagent` | `agents/` | none | split/adapt | planned Phase 5 |
-| s07 skills | `code.py:290-359` | scan/list/load | `skills/` | none | adapt | planned Phase 5 |
+| s06 subagent | `code.py:1007-1059` | `spawn_subagent` | `agents/` | integration flow | split/adapt | complete Phase 5 |
+| s07 skills | `code.py:290-359` | scan/list/load | `skills/` | skill security | adapt | complete Phase 5 |
 | s08 compact | `code.py:1060-1207` | budget/snip/micro/summary | `context/` | parent pair tests | adapt | complete Phase 4 |
 | s09 memory | prompt/update sections | memory context | `memory/` | memory suites | reimplement | complete Phase 4 |
 | s10 prompt | `code.py:360-378,1899-1925` | prompt/context assembly | `context/sources.py` | context suites | adapt | complete Phase 4 |
