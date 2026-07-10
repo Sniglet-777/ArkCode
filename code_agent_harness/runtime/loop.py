@@ -111,7 +111,8 @@ class AgentLoop:
         tools_executed_this_turn = False
         tool_calls = 0
 
-        for turn in range(1, self.max_turns + 1):
+        effective_max_turns = min(self.max_turns, self.scope.max_turns)
+        for turn in range(1, effective_max_turns + 1):
             try:
                 self.scope.check_active()
             except RuntimeError as exc:
@@ -277,7 +278,16 @@ class AgentLoop:
                     "tool_call",
                     {"id": call.id, "tool": call.name, "input": call.input},
                 )
-                tool_result = self.dispatcher.dispatch(call.name, call.input)
+                tool = self.registry.get(call.name)
+                effect = str(getattr(tool, "effect", "write")) if tool is not None else None
+                if effect is not None and effect not in self.scope.capabilities:
+                    from code_agent_harness.tools.base import ToolResult
+                    tool_result = ToolResult(
+                        False, f"Scope does not allow tool effect: {effect}.",
+                        {"error_code": "scope_capability_denied", "effect": effect},
+                    )
+                else:
+                    tool_result = self.dispatcher.dispatch(call.name, call.input)
                 self.session.messages.append(
                     Message(
                         role="tool",
@@ -290,7 +300,7 @@ class AgentLoop:
 
         return AgentTurnResult(
             final_text or "Max turns reached.",
-            self.max_turns,
+            effective_max_turns,
             False,
             StopReason.TURN_BUDGET,
         )

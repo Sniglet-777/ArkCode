@@ -11,6 +11,7 @@ from code_agent_harness.permissions.approval import (
 from code_agent_harness.permissions.decisions import Decision
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.tools.base import ToolContext, ToolResult
 from code_agent_harness.tools.registry import ToolRegistry
 from code_agent_harness.tools.validation import validate_input
@@ -39,10 +40,19 @@ class ToolDispatcher:
         self.transcript = transcript
         self.approval_broker = approval_broker or DenyApprovalBroker()
 
-    def dispatch(self, name: str, tool_input: dict[str, object]) -> ToolResult:
+    def dispatch(
+        self, name: str, tool_input: dict[str, object], scope: ExecutionScope | None = None
+    ) -> ToolResult:
         tool = self.registry.get(name)
         if tool is None:
             return ToolResult(False, f"Unknown tool: {name}", {"tool": name})
+        if scope is not None:
+            effect = str(getattr(tool, "effect", "write"))
+            if effect not in scope.capabilities:
+                return ToolResult(
+                    False, f"Scope does not allow tool effect: {effect}.",
+                    {"error_code": "scope_capability_denied", "effect": effect},
+                )
         validation_errors = validate_input(tool.input_schema, tool_input)
         if validation_errors:
             return ToolResult(

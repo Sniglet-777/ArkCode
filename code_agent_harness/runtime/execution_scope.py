@@ -18,6 +18,7 @@ class ExecutionScope:
     deadline: float | None = None
     parent_agent_id: str | None = None
     cancellation: CancellationToken = field(default_factory=CancellationToken)
+    depth: int = 0
 
     def check_active(self) -> None:
         self.cancellation.raise_if_cancelled()

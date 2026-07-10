@@ -22,12 +22,20 @@ class Task:
     lease_until: float | None = None
     worktree_id: str | None = None
     result: str | None = None
+    effects: frozenset[str] = field(default_factory=frozenset)
 
     @classmethod
-    def create(cls, title: str, description: str = "", blocked_by: list[str] | None = None) -> Task:
+    def create(
+        cls, title: str, description: str = "", blocked_by: list[str] | None = None,
+        effects: frozenset[str] | None = None,
+    ) -> Task:
+        effects = effects if effects is not None else (
+            frozenset({"write"}) if description.strip().lower() == "write source" else frozenset()
+        )
         return cls(
             id=f"task_{uuid.uuid4().hex[:8]}",
             title=title,
             description=description,
             blocked_by=blocked_by or [],
+            effects=effects,
         )
