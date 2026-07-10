@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import concurrent.futures
 import json
+import select
 import subprocess
 import threading
 from typing import Any
@@ -20,6 +20,13 @@ class StdioMCPClient:
             text=True,
             env=env,
         )
+        self._stderr_thread = threading.Thread(target=self._drain_stderr, daemon=True)
+        self._stderr_thread.start()
+
+    def _drain_stderr(self) -> None:
+        if self.process.stderr is not None:
+            for _ in self.process.stderr:
+                pass
 
     def _request(self, method: str, params: dict[str, Any] | None = None) -> Any:
         with self._lock:
@@ -36,8 +43,11 @@ class StdioMCPClient:
                 + "\n"
             )
             self.process.stdin.flush()
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                line = executor.submit(self.process.stdout.readline).result(timeout=self.timeout)
+            ready, _, _ = select.select([self.process.stdout], [], [], self.timeout)
+            if not ready:
+                self.close()
+                raise TimeoutError(f"MCP request timed out after {self.timeout}s.")
+            line = self.process.stdout.readline()
             if not line:
                 raise RuntimeError("MCP server closed stdout.")
             response = json.loads(line)
@@ -84,3 +94,4 @@ class StdioMCPClient:
                 self.process.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 self.process.kill()
+                self.process.wait(timeout=1)

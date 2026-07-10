@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -35,6 +36,7 @@ class DockerProcessRunner:
         self._started = False
         self._health_error: str | None = None
         self._lifecycle_lock = threading.Lock()
+        self._active = False
 
     def run(self, command: str, timeout: int = 120) -> ProcessResult:
         if not self.config.keep_alive:
@@ -43,7 +45,11 @@ class DockerProcessRunner:
         startup = self._ensure_started()
         if startup is not None:
             return startup
-        result = self.client.run(self._builder.build_exec(command), timeout=timeout)
+        self._active = True
+        try:
+            result = self.client.run(self._builder.build_exec(command), timeout=timeout)
+        finally:
+            self._active = False
         return ProcessResult(
             exit_code=result.exit_code,
             stdout=result.stdout[: self.max_output_chars],
@@ -53,7 +59,7 @@ class DockerProcessRunner:
 
     def stop(self) -> None:
         with self._lifecycle_lock:
-            if self._started:
+            if self._started or self._active:
                 self.client.run(self._builder.build_remove(), timeout=10)
                 self._started = False
 
@@ -87,7 +93,11 @@ class DockerProcessRunner:
         health = SandboxHealthCheck(self.client).check()
         if not health.ok:
             return ProcessResult(127, "", health.message)
-        result = self.client.run(self._builder.build_run_once(command), timeout=timeout)
+        self._active = True
+        try:
+            result = self.client.run(self._builder.build_run_once(command), timeout=timeout)
+        finally:
+            self._active = False
         return ProcessResult(
             exit_code=result.exit_code,
             stdout=result.stdout[: self.max_output_chars],
@@ -194,7 +204,23 @@ class DockerEnvironment:
     ) -> ProcessResult:
         if cancellation.is_set():
             return ProcessResult(130, "", "Command cancelled.")
-        return self._runner.run(command, timeout=timeout)
+        result_box: list[ProcessResult] = []
+
+        def run() -> None:
+            result_box.append(self._runner.run(command, timeout=timeout))
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        deadline = time.monotonic() + timeout
+        while worker.is_alive() and not cancellation.is_set():
+            worker.join(min(0.05, max(0.0, deadline - time.monotonic())))
+            if time.monotonic() >= deadline:
+                break
+        if worker.is_alive() or cancellation.is_set():
+            self._runner.stop()
+            worker.join(1)
+            return ProcessResult(130, "", "Command cancelled.")
+        return result_box[0]
 
     def close(self) -> None:
         self._runner.stop()

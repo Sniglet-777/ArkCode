@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
+import signal
 import subprocess
 from typing import Any
 
@@ -13,22 +15,32 @@ class SubprocessHookExecutor:
     def execute(self, command: str, payload: dict[str, Any], timeout: int = 5) -> HookResult:
         safe_payload = Redactor().redact(payload)
         try:
-            result = subprocess.run(
+            process = subprocess.Popen(
                 shlex.split(command),
-                input=json.dumps(safe_payload),
-                capture_output=True,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
-                timeout=timeout,
-                check=False,
+                start_new_session=True,
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
+            try:
+                stdout, stderr = process.communicate(json.dumps(safe_payload), timeout=timeout)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    stdout, stderr = process.communicate(timeout=1)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    stdout, stderr = process.communicate()
+                return HookResult(allow=False, reason="Hook execution timed out.")
+        except OSError as exc:
             return HookResult(allow=False, reason=f"Hook execution failed: {exc}")
-        if result.returncode != 0:
-            return HookResult(allow=False, reason=result.stderr.strip() or "Hook rejected.")
-        if not result.stdout.strip():
+        if process.returncode != 0:
+            return HookResult(allow=False, reason=stderr.strip() or "Hook rejected.")
+        if not stdout.strip():
             return HookResult()
         try:
-            data = json.loads(result.stdout)
+            data = json.loads(stdout)
         except json.JSONDecodeError:
             return HookResult(allow=False, reason="Hook returned invalid JSON.")
         return HookResult(
