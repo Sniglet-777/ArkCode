@@ -85,6 +85,10 @@ Phase 8 实际门禁结果：argv Git、durable worktree registry、dirty/ahead 
 reconcile 已实现；真实 Git 生命周期 2 passed，完整非 Docker 336 passed、
 5 deselected，ruff/mypy 通过。
 
+Phase 9 实际门禁结果：durable ack mailbox、worktree-gated team 与 scoped protocol
+状态机已实现；专项/隔离 4 passed，完整非 Docker 340 passed、5 deselected，
+ruff/mypy 通过。
+
 ## 3. s01～s20 状态总表
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |

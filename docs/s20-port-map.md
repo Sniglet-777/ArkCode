@@ -12,7 +12,7 @@
 | `code.py:71-175` | `tasks/` | s12 | adapt | file lock, CAS version, lease | tasks/race | complete Phase 3 |
 | `code.py:1269-1337` | `background/` | s13 | adapt | durable state, cancel, reconcile | background/restart | complete Phase 3 |
 | `code.py:1338-1534` | `scheduler/` | s14 | split | no import daemon; FakeClock; fire idempotency | scheduler/restart | complete Phase 6 |
-| `code.py:498-881` | `teams/`, `teams/protocols/` | s15/s16 | split | durable ack mailbox and explicit state machine | teams/protocols | queued |
+| `code.py:498-881` | `teams/`, `teams/protocols/` | s15/s16 | split | durable ack mailbox and explicit state machine | teams/protocols | complete Phase 9 |
 | `code.py:574-623` | `agents/worker.py` | s17 | adapt | no unbounded sleep; hard run budget | autonomy | queued |
 | `code.py:176-276` | `environment/git.py`, `environment/worktree.py` | s18 | split | argv Git, ownership, dirty keep | worktree lifecycle | complete Phase 8 |
 | `code.py:1535-1649` | `mcp/manager.py`, `mcp/transports/stdio.py` | s19 | split | minimal env, timeout, atomic publish, policy | MCP stdio/policy | complete Phase 7 |

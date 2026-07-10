@@ -136,3 +136,15 @@ failed attempts or safety-driven deviations from the teaching source.
 - Verification: unit/real Git lifecycle 2 passed; full non-Docker 336 passed,
   5 deselected; ruff and mypy passed (104 sources).
 - Status: complete.
+
+## Phase 9 - Agent Team And Team Protocol
+
+- s20 source: `code.py:498-881` MessageBus, teammates, and protocol state.
+- Targets: durable mailbox, coordinator identity/worktree gate, and protocol engine.
+- Migration classification: split/adapt.
+- Safety adaptation: receive never unlinks; immutable ids and durable target-only
+  ack; write members require worktree binding; protocol response matches sender,
+  target, type, digest and expiry and is idempotent.
+- Verification: mailbox/protocol/isolation 4 passed; full non-Docker 340 passed,
+  5 deselected; ruff and mypy passed (109 sources).
+- Status: complete.
