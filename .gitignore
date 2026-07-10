@@ -24,3 +24,8 @@ Thumbs.db
 dist/
 build/
 *.egg-info/
+.env.*
+.venv/
+*.py[cod]
+*.p12
+*.pfx
