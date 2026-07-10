@@ -13,7 +13,7 @@ and test intent while routing production code into the formal package.
 
 | Capability | s20 source | Main symbols | Formal target | Parent tests | Strategy | Status |
 |---|---|---|---|---|---|---|
-| s01 loop | `code.py:1942-2060` | `call_llm`, `agent_loop` | `runtime/`, `llm/` | loop suites | split/adapt | in progress |
+| s01 loop | `code.py:1942-2060` | `call_llm`, `agent_loop` | `runtime/`, `llm/` | loop suites | split/adapt | complete Phase 1 |
 | s02 tools | `code.py:379-497,1717-1898` | handlers, tool pool | `tools/` | dispatcher suites | split/adapt | partial baseline |
 | s03 permission | `code.py:882-930` | `permission_hook` | `permissions/` | permission suites | adapt | partial baseline |
 | s04 hooks | `code.py:882-950` | hook registry/trigger | `hooks/` | hook suites | adapt | partial baseline |
@@ -23,7 +23,7 @@ and test intent while routing production code into the formal package.
 | s08 compact | `code.py:1060-1207` | budget/snip/micro/summary | `context/` | parent pair tests | adapt | partial baseline |
 | s09 memory | prompt/update sections | memory context | `memory/` | memory suites | split/adapt | planned Phase 4 |
 | s10 prompt | `code.py:360-378,1899-1925` | prompt/context assembly | `context/sources.py` | context suites | adapt | partial baseline |
-| s11 recovery | `code.py:1208-1268,1942-2059` | retry/recovery | `runtime/` | recovery suites | adapt | planned Phase 1 |
+| s11 recovery | `code.py:1208-1268,1942-2059` | retry/recovery | `runtime/` | recovery suites | adapt | complete Phase 1 |
 | s12 tasks | `code.py:71-175` | task CRUD/claim | `tasks/` | task suites | adapt | planned Phase 3 |
 | s13 background | `code.py:1269-1337` | start/collect | `background/` | background suites | split/adapt | planned Phase 3 |
 | s14 cron | `code.py:1338-1534` | parser/store/daemon | `scheduler/` | none | split/adapt | planned Phase 6 |

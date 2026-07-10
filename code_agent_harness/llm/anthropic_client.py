@@ -3,8 +3,8 @@
 将 harness 内部的 Message/ToolSpec 格式转换为 Anthropic Messages API 格式，
 并将 API 响应解析回 LLMResponse。
 
-关键设计：使用 raw_content_blocks 保留 tool_use/tool_result 结构，
-确保多轮工具调用的消息往返（round-trip）正确无误。
+Provider wire dictionaries are created only in this adapter. The runtime keeps
+provider-neutral content block dataclasses.
 """
 
 from __future__ import annotations
@@ -17,8 +17,11 @@ from code_agent_harness.llm.base import (
     LLMRequest,
     LLMResponse,
     Message,
+    TextBlock,
     ToolCall,
+    ToolResultBlock,
     ToolSpec,
+    ToolUseBlock,
 )
 
 
@@ -43,9 +46,30 @@ def _convert_tools(tools: list[ToolSpec]) -> list[dict[str, Any]]:
     ]
 
 
+def _blocks_to_anthropic(message: Message) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for block in message.blocks:
+        if isinstance(block, TextBlock):
+            result.append({"type": "text", "text": block.text})
+        elif isinstance(block, ToolUseBlock):
+            result.append(
+                {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input}
+            )
+        elif isinstance(block, ToolResultBlock):
+            item: dict[str, Any] = {
+                "type": "tool_result",
+                "tool_use_id": block.tool_use_id,
+                "content": block.content,
+            }
+            if block.is_error:
+                item["is_error"] = True
+            result.append(item)
+    return result
+
+
 def _is_tool_result_blocks(blocks: list[dict[str, Any]]) -> bool:
-    """检查 content blocks 是否为 tool_result 类型。"""
-    return len(blocks) > 0 and blocks[0].get("type") == "tool_result"
+    """Compatibility helper retained at the provider wire boundary."""
+    return bool(blocks) and blocks[0].get("type") == "tool_result"
 
 
 def _messages_to_anthropic(messages: list[Message]) -> list[dict[str, Any]]:
@@ -60,10 +84,10 @@ def _messages_to_anthropic(messages: list[Message]) -> list[dict[str, Any]]:
     """
     result: list[dict[str, Any]] = []
     for msg in messages:
-        if msg.raw_content_blocks:
-            # Anthropic API 要求 tool_result 的 role 为 "user"
-            role = "user" if _is_tool_result_blocks(msg.raw_content_blocks) else msg.role
-            result.append({"role": role, "content": msg.raw_content_blocks})
+        if msg.blocks:
+            role = "user" if isinstance(msg.blocks[0], ToolResultBlock) else msg.role
+            content = msg.raw_content_blocks or _blocks_to_anthropic(msg)
+            result.append({"role": role, "content": content})
         elif msg.role == "tool":
             result.append({
                 "role": "user",
@@ -84,28 +108,23 @@ def _parse_response(response: Any) -> LLMResponse:
     """将 Anthropic API 响应解析为 LLMResponse。"""
     text_parts: list[str] = []
     tool_calls: list[ToolCall] = []
-    raw_blocks: list[dict[str, Any]] = []
+    blocks: list[TextBlock | ToolUseBlock] = []
 
     for block in response.content:
         if block.type == "text":
             text_parts.append(block.text)
-            raw_blocks.append({"type": "text", "text": block.text})
+            blocks.append(TextBlock(block.text))
         elif block.type == "tool_use":
             tc = ToolCall(id=block.id, name=block.name, input=block.input)
             tool_calls.append(tc)
-            raw_blocks.append({
-                "type": "tool_use",
-                "id": block.id,
-                "name": block.name,
-                "input": block.input,
-            })
+            blocks.append(ToolUseBlock(block.id, block.name, block.input))
 
     return LLMResponse(
         text="\n".join(text_parts),
         tool_calls=tool_calls,
         raw={"id": response.id, "model": response.model, "stop_reason": response.stop_reason},
         stop_reason=response.stop_reason or "",
-        raw_content_blocks=raw_blocks,
+        blocks=tuple(blocks),
     )
 
 

@@ -10,12 +10,20 @@
 
 from __future__ import annotations
 
-from functools import partial
+from dataclasses import replace
 
 from code_agent_harness.context.manager import ContextManager
 from code_agent_harness.hooks.manager import HookManager
 from code_agent_harness.hooks.payloads import HookType
-from code_agent_harness.llm.base import LLMClient, Message
+from code_agent_harness.llm.base import (
+    LLMClient,
+    LLMRequest,
+    LLMResponse,
+    Message,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+)
 from code_agent_harness.persistence.transcript import TranscriptStore
 from code_agent_harness.runtime.errors import (
     RecoveryConfig,
@@ -24,7 +32,8 @@ from code_agent_harness.runtime.errors import (
     is_prompt_too_long_error,
     with_retry,
 )
-from code_agent_harness.runtime.models import AgentTurnResult
+from code_agent_harness.runtime.execution_scope import ExecutionScope
+from code_agent_harness.runtime.models import AgentTurnResult, StopReason
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tools.dispatcher import ToolDispatcher
 from code_agent_harness.tools.registry import ToolRegistry
@@ -60,6 +69,7 @@ class AgentLoop:
         max_turns: int = 30,
         recovery_config: RecoveryConfig | None = None,
         default_max_tokens: int = 8_000,
+        scope: ExecutionScope | None = None,
     ) -> None:
         self.llm = llm
         self.context = context
@@ -71,6 +81,14 @@ class AgentLoop:
         self.max_turns = max_turns
         self.recovery_config = recovery_config or RecoveryConfig()
         self.default_max_tokens = default_max_tokens
+        self.scope = scope or ExecutionScope(
+            session_id=self.session.id,
+            agent_id="main",
+            workspace=self.context.root,
+            capabilities=frozenset({"read", "write", "process", "external"}),
+            max_turns=max_turns,
+            max_tool_calls=max_turns * 8,
+        )
 
     def run_turn(self, user_input: str) -> AgentTurnResult:
         extra_context: list[str] = []
@@ -91,8 +109,18 @@ class AgentLoop:
         max_tokens = self.default_max_tokens
         final_text = ""
         tools_executed_this_turn = False
+        tool_calls = 0
 
         for turn in range(1, self.max_turns + 1):
+            try:
+                self.scope.check_active()
+            except RuntimeError as exc:
+                reason = (
+                    StopReason.CANCELLED
+                    if self.scope.cancellation.cancelled
+                    else StopReason.DEADLINE
+                )
+                return AgentTurnResult(str(exc), turn - 1, True, reason)
             # ── 1. 压缩上下文 ──
             self.session.messages = self.context.compact_messages(self.session.messages)
 
@@ -108,6 +136,8 @@ class AgentLoop:
                 tools=request.tools,
                 max_tokens=max_tokens,
             )
+            if not state.current_model:
+                state.current_model = request.model
 
             # ── 3. 调用 LLM（带重试） ──
             def _on_retry(attempt: int, delay: float, err_type: str) -> None:
@@ -117,7 +147,8 @@ class AgentLoop:
                     "retry", {"attempt": attempt, "delay": delay, "error_type": err_type}
                 )
 
-            complete_current_request = partial(self.llm.complete, request)
+            def complete_current_request(current_request: LLMRequest = request) -> LLMResponse:
+                return self.llm.complete(replace(current_request, model=state.current_model))
 
             try:
                 response = with_retry(
@@ -172,7 +203,8 @@ class AgentLoop:
                 assistant_msg = Message(
                     role="assistant",
                     content=response.text,
-                    raw_content_blocks=list(response.raw_content_blocks),
+                    blocks=response.blocks
+                    or ((TextBlock(response.text),) if response.text else ()),
                 )
                 self.session.messages.append(assistant_msg)
 
@@ -205,7 +237,14 @@ class AgentLoop:
             assistant_msg = Message(
                 role="assistant",
                 content=response.text,
-                raw_content_blocks=list(response.raw_content_blocks),
+                blocks=response.blocks
+                or (
+                    tuple([TextBlock(response.text)] if response.text else [])
+                    + tuple(
+                        ToolUseBlock(call.id, call.name, call.input)
+                        for call in response.tool_calls
+                    )
+                ),
             )
             self.session.messages.append(assistant_msg)
             final_text = response.text
@@ -220,24 +259,38 @@ class AgentLoop:
             # 有 tool_calls → 执行工具
             tools_executed_this_turn = True
             for call in response.tool_calls:
+                tool_calls += 1
+                if tool_calls > self.scope.max_tool_calls:
+                    return AgentTurnResult(
+                        "Tool-call budget exhausted.", turn, True, StopReason.TOOL_BUDGET
+                    )
+                try:
+                    self.scope.check_active()
+                except RuntimeError as exc:
+                    reason = (
+                        StopReason.CANCELLED
+                        if self.scope.cancellation.cancelled
+                        else StopReason.DEADLINE
+                    )
+                    return AgentTurnResult(str(exc), turn, True, reason)
                 self.transcript.append(
                     "tool_call",
                     {"id": call.id, "tool": call.name, "input": call.input},
                 )
                 tool_result = self.dispatcher.dispatch(call.name, call.input)
-                tool_result_blocks: list[dict[str, object]] = [{
-                    "type": "tool_result",
-                    "tool_use_id": call.id,
-                    "content": tool_result.content,
-                }]
-                if not tool_result.ok:
-                    tool_result_blocks[0]["is_error"] = True
                 self.session.messages.append(
                     Message(
                         role="tool",
                         content=f"{call.name}: {tool_result.content}",
-                        raw_content_blocks=tool_result_blocks,
+                        blocks=(
+                            ToolResultBlock(call.id, tool_result.content, not tool_result.ok),
+                        ),
                     )
                 )
 
-        return AgentTurnResult(final_text or "Max turns reached.", self.max_turns, False)
+        return AgentTurnResult(
+            final_text or "Max turns reached.",
+            self.max_turns,
+            False,
+            StopReason.TURN_BUDGET,
+        )

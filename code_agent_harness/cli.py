@@ -46,11 +46,15 @@ def _create_llm_client(config: HarnessConfig) -> LLMClient:
             base_url=config.llm.base_url or None,
             default_model=config.llm.model,
         )
+    elif provider == "openai":
+        from code_agent_harness.llm.openai_client import OpenAIClient
+
+        return OpenAIClient(base_url=config.llm.base_url or None)
     elif provider == "fake":
         from code_agent_harness.llm.fake_client import FakeLLMClient
         return FakeLLMClient()
     else:
-        raise ValueError(f"Unknown LLM provider: {provider}. Use 'anthropic' or 'fake'.")
+        raise ValueError(f"Unknown LLM provider: {provider}. Use 'anthropic', 'openai', or 'fake'.")
 
 
 def _register_default_hooks(hooks: HookManager) -> None:

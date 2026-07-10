@@ -10,6 +10,7 @@ anthropic = [
   "anthropic>=0.25.0",
   "python-dotenv>=1.0.0",
 ]
+openai = ["openai>=1.0.0"]
 dev = [
   "mypy>=1.8",
   "pytest>=8",

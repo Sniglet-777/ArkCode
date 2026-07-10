@@ -56,6 +56,10 @@ ruff: passed
 mypy: passed (72 source files)
 ```
 
+Phase 1 实际门禁结果：provider-neutral typed blocks、OpenAI/Anthropic adapter、
+ExecutionScope/cancellation/budget 和 fallback request factory 已实现；专项 62 passed，
+完整非 Docker 298 passed、5 deselected，ruff/mypy 通过。
+
 ## 3. s01～s20 状态总表
 
 | 编号 | 能力 | 当前状态 | 关键证据 | 目标阶段 | 进入条件 |

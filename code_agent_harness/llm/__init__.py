@@ -3,8 +3,11 @@ from code_agent_harness.llm.base import (
     LLMRequest,
     LLMResponse,
     Message,
+    TextBlock,
     ToolCall,
+    ToolResultBlock,
     ToolSpec,
+    ToolUseBlock,
 )
 from code_agent_harness.llm.fake_client import FakeLLMClient
 
@@ -14,7 +17,9 @@ __all__ = [
     "LLMRequest",
     "LLMResponse",
     "Message",
+    "TextBlock",
     "ToolCall",
+    "ToolResultBlock",
     "ToolSpec",
+    "ToolUseBlock",
 ]
-

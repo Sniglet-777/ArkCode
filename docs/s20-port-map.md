@@ -2,7 +2,7 @@
 
 | s20 source | Target | Capability | Migration mode | Safety adaptation | Target tests | State |
 |---|---|---|---|---|---|---|
-| `code.py:1942-2060` | `llm/models.py`, `runtime/loop.py` | s01/s11 | split | provider-neutral blocks; bounded scope | loop/adapter/recovery | queued |
+| `code.py:1942-2060` | `llm/models.py`, `runtime/loop.py` | s01/s11 | split | provider-neutral blocks; bounded scope | loop/adapter/recovery | complete Phase 1 |
 | `code.py:379-497,1717-1898` | `tools/` | s02/s05 | split | schema/effect metadata; unified policy | dispatcher/tool contracts | queued |
 | `code.py:882-950` | `permissions/`, `hooks/` | s03/s04 | split | broker outside policy; redacted payload | security/hooks | queued |
 | `code.py:290-359` | `skills/` | s07 | adapt | registry keys only; trusted roots | skills | queued |
