@@ -1,14 +1,20 @@
 .env
+.env.*
+!.env.example
 .harness/
+.codex-logs/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
 __pycache__/
-*.pyc
+*.py[cod]
 credentials.json
+secrets.json
 runs/
 *.key
 *.pem
+*.p12
+*.pfx
 
 # IDE
 .vscode/
@@ -24,8 +30,4 @@ Thumbs.db
 dist/
 build/
 *.egg-info/
-.env.*
 .venv/
-*.py[cod]
-*.p12
-*.pfx
