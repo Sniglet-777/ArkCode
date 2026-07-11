@@ -29,7 +29,7 @@ def test_worker_claims_once_and_stops_at_budget(tmp_path: Path) -> None:
 
 def test_write_task_requires_worktree(tmp_path: Path) -> None:
     tasks = TaskStore(tmp_path)
-    tasks.create("edit", "write source")
+    tasks.create("edit", "write source", effects=frozenset({"write"}))
     worker = AutonomousWorker("w", tasks, lambda task, scope: "must not run")
     worker.start()
 

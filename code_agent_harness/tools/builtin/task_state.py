@@ -16,6 +16,10 @@ class TaskCreateTool:
             "title": {"type": "string"},
             "description": {"type": "string"},
             "blocked_by": {"type": "array"},
+            "effects": {
+                "type": "array",
+                "items": {"type": "string"},
+            },
         },
         "required": ["title"],
     }
@@ -27,6 +31,7 @@ class TaskCreateTool:
             str(tool_input["title"]),
             str(tool_input.get("description", "")),
             [str(item) for item in tool_input.get("blocked_by", [])],
+            frozenset(str(item) for item in tool_input.get("effects", [])),
         )
         return ToolResult(True, task.id, {"task_id": task.id})
 
@@ -60,7 +65,9 @@ class TaskUpdateTool:
             return ToolResult(False, "Task store is not configured.")
         task_id = str(tool_input["task_id"])
         status = str(tool_input["status"])
-        if status not in {"pending", "in_progress", "blocked", "completed"}:
+        if status not in {
+            "pending", "in_progress", "blocked", "completed", "failed", "cancelled", "timed_out"
+        }:
             return ToolResult(False, f"invalid task status: {status}")
         if status == "in_progress" and not TaskGraph(ctx.task_store).can_start(task_id):
             return ToolResult(False, f"Task {task_id} is blocked by unfinished dependencies.")

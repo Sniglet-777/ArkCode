@@ -31,8 +31,13 @@ class MCPAdapter:
 
     def tools_for_server(self, server: str) -> list[MCPTool]:
         client = self.registry.get(server)
+        return self.tools_from_descriptors(server, client.list_tools())
+
+    def tools_from_descriptors(
+        self, server: str, descriptors: list[dict[str, Any]]
+    ) -> list[MCPTool]:
         tools: list[MCPTool] = []
-        for raw in client.list_tools():
+        for raw in descriptors:
             name = str(raw["name"])
             spec = ToolSpec(
                 name=f"mcp__{server}__{name}",

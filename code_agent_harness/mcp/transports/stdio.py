@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import select
+import signal
 import subprocess
 import threading
+from contextlib import suppress
 from typing import Any
 
 
@@ -19,6 +22,7 @@ class StdioMCPClient:
             stderr=subprocess.PIPE,
             text=True,
             env=env,
+            start_new_session=True,
         )
         self._stderr_thread = threading.Thread(target=self._drain_stderr, daemon=True)
         self._stderr_thread.start()
@@ -89,9 +93,25 @@ class StdioMCPClient:
 
     def close(self) -> None:
         if self.process.poll() is None:
-            self.process.terminate()
+            self._signal_group(signal.SIGTERM)
             try:
                 self.process.wait(timeout=1)
             except subprocess.TimeoutExpired:
+                self._signal_group(signal.SIGKILL)
+                with suppress(subprocess.TimeoutExpired):
+                    self.process.wait(timeout=1)
+        for pipe in (self.process.stdin, self.process.stdout, self.process.stderr):
+            if pipe is not None and not pipe.closed:
+                pipe.close()
+        self._stderr_thread.join(timeout=1)
+
+    def _signal_group(self, sig: signal.Signals) -> None:
+        try:
+            if os.name == "posix":
+                os.killpg(self.process.pid, sig)
+            elif sig == signal.SIGTERM:
+                self.process.terminate()
+            else:
                 self.process.kill()
-                self.process.wait(timeout=1)
+        except ProcessLookupError:
+            pass

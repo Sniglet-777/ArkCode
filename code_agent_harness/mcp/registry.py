@@ -24,5 +24,11 @@ class MCPRegistry:
     def unregister(self, name: str) -> None:
         self.servers.pop(name, None)
 
+    def snapshot(self) -> dict[str, MCPClient]:
+        return dict(self.servers)
+
+    def replace(self, servers: dict[str, MCPClient]) -> None:
+        self.servers = dict(servers)
+
     def status(self) -> list[str]:
         return sorted(self.servers)

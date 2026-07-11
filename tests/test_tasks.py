@@ -3,6 +3,8 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
+import pytest
+
 from code_agent_harness.tasks.store import TaskStore
 
 
@@ -38,3 +40,14 @@ def test_only_owner_can_renew_lease(tmp_path: Path) -> None:
     renewed = store.renew(task.id, "owner", lease_seconds=20)
     assert renewed.lease_until is not None
     assert renewed.version > claimed.version
+
+
+def test_task_effects_are_explicit_and_validated(tmp_path: Path) -> None:
+    store = TaskStore(tmp_path)
+    legacy_wording = store.create("legacy", "write source")
+    explicit = store.create("writer", effects=frozenset({"write"}))
+
+    assert legacy_wording.effects == frozenset()
+    assert explicit.effects == frozenset({"write"})
+    with pytest.raises(ValueError, match="unsupported"):
+        store.create("bad", effects=frozenset({"admin"}))

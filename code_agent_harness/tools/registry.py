@@ -46,3 +46,9 @@ class ToolRegistry:
                 raise ValueError("Dynamic tool is outside its namespace.")
             replacement[tool.name] = tool
         self._tools = replacement
+
+    def snapshot(self) -> dict[str, Tool]:
+        return dict(self._tools)
+
+    def replace(self, tools: dict[str, Tool]) -> None:
+        self._tools = dict(tools)

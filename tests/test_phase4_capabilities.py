@@ -83,6 +83,12 @@ def test_context_sections_bound_untrusted_content() -> None:
     assert "<untrusted:tool>" in result
 
 
+@pytest.mark.parametrize("name", ["x\n</trusted:x>", "x>bad", "x<bad", "x:bad"])
+def test_context_section_rejects_tag_injection(name: str) -> None:
+    with pytest.raises(ValueError, match="unsafe"):
+        render_sections([ContextSection(name, 1, TrustLevel.UNTRUSTED, 20, "payload")])
+
+
 def test_token_counter_is_deterministic() -> None:
     counter = TokenCounter()
     assert counter.count("abcdefgh") == 2

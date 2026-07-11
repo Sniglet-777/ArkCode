@@ -1,30 +1,54 @@
 # Full20 Review Resolution
 
-Status: fixed in `feat/full-20-harness`; `main` was not merged.
+Status: R5-R8 implemented and locally verified in `feat/full-20-harness`; `main` was not merged.
 
 | Review issue | Root cause | Fix files | Regression test | Commit | Status |
 |---|---|---|---|---|---|
-| Scope could dispatch unauthorized effects | Loop forwarded calls without effect check | `runtime/loop.py`, `tools/dispatcher.py` | `test_scope_limits_turns_and_effect_dispatch` | R1 | fixed |
-| Scope turn budget ignored | Loop used only its own limit | `runtime/loop.py` | `test_scope_limits_turns_and_effect_dispatch` | R1 | fixed |
-| Child depth spoofable | Spawn trusted `AgentSpec.depth` | `runtime/execution_scope.py`, `agents/supervisor.py` | `test_nested_depth_is_parent_derived` | R1 | fixed |
-| Write isolation inferred from description | Worker scanned free text | `tasks/models.py`, `tasks/store.py`, `agents/worker.py` | `test_worker_enforces_structured_write_effect_and_releases_lease` | R1 | fixed |
-| Team fake worktree accepted | Coordinator checked only non-empty ID | `teams/coordinator.py` | existing team isolation tests plus active-store validation | R1 | fixed |
-| Stale task writes lost | Save incremented without CAS | `tasks/store.py` | `test_expired_lease_reclaimed_and_stale_save_rejected` | R2 | fixed |
-| Expired claims stranded | Claim required pending and no owner | `tasks/store.py` | `test_expired_lease_reclaimed_and_stale_save_rejected` | R2 | fixed |
-| Worktree/task binding diverged | Create wrote only worktree record | `environment/worktree.py`, `persistence/worktree_store.py` | worktree lifecycle and binding coverage | R2 | fixed |
-| Worker leaked claims on failure/cancel/timeout | Runner was synchronous and unhandled | `agents/worker.py` | worker autonomy coverage | R2 | fixed |
-| Worker runner unbounded | No deadline join or cancellation observation | `agents/worker.py` | worker timeout/cancel coverage | R2 | fixed |
-| Docker cancellation did not stop execution | Runner blocked without monitor | `environment/docker.py` | `test_docker_background_cancel_stops_container` | R3 | fixed |
-| Running subagent cancellation was ineffective | Only `Future.cancel()` was used | `agents/supervisor.py` | supervisor cancellation coverage | R3 | fixed |
-| MCP timeout hung in executor shutdown | Context manager waited for blocked reader | `mcp/transports/stdio.py` | `test_silent_mcp_timeout_closes_process` | R3 | fixed |
-| MCP stderr could deadlock stdout | stderr pipe was never drained | `mcp/transports/stdio.py` | stdio transport coverage | R3 | fixed |
-| Hook timeout left descendants alive | Direct subprocess timeout lacked process group | `hooks/subprocess_executor.py` | hook timeout coverage | R3 | fixed |
-| OpenAI resent compacted blocks | Adapter serialized stale `message.blocks` | `llm/openai_client.py` | `test_openai_uses_compacted_legacy_blocks` | R4 | fixed |
-| Factory only reported feature flags | Feature services were not constructed | `runtime/factory.py` | `test_factory_exposes_enabled_services` | R4 | fixed |
-| MCP publication was non-transactional | Registry mutated before discovery completed | `mcp/manager.py` | MCP manager failure/replacement coverage | R4 | fixed |
-| Cron weekday was Python-native | Monday=0 was passed to cron | `scheduler/parser.py` | `test_cron_sunday_and_trust_close` | R4 | fixed |
-| Trust closing tags were malformed | Closing tag omitted trust qualifier | `context/sources.py` | `test_cron_sunday_and_trust_close` | R4 | fixed |
+| Scope could dispatch unauthorized effects | Loop forwarded calls without effect check | `runtime/loop.py`, `tools/dispatcher.py` | execution-scope boundary suite | R5 | FIXED |
+| Scope turn budget ignored | Loop used only its own limit | `runtime/loop.py` | cumulative multi-turn scope tests | R5 | FIXED |
+| Child depth spoofable | Spawn trusted `AgentSpec.depth` | `runtime/execution_scope.py`, `agents/supervisor.py` | `test_nested_depth_is_parent_derived` | R1 | FIXED |
+| Write isolation inferred from description | Worker scanned free text | `tasks/models.py`, `tasks/store.py`, `agents/worker.py` | explicit effect and legacy wording tests | R8 | FIXED |
+| Team fake worktree accepted | Coordinator checked only non-empty ID | `teams/coordinator.py` | shared Factory worktree rejection test | R6 | FIXED |
+| Stale task writes lost | Save incremented without CAS | `tasks/store.py` | stale save and worktree CAS failure tests | R7 | FIXED |
+| Expired claims stranded | Claim required pending and no owner | `tasks/store.py`, `agents/worker.py` | expired worker reclaim test | R7 | FIXED |
+| Worktree/task binding diverged | Create wrote only worktree record | `environment/worktree.py`, `persistence/worktree_store.py` | real Git compensation and binding tests | R7 | FIXED |
+| Worker leaked claims on failure/cancel/timeout | Runner was synchronous and unhandled | `agents/worker.py` | terminal-state and retained-lease tests | R7 | FIXED |
+| Worker runner unbounded | No deadline join or cancellation observation | `agents/worker.py` | cooperative timeout and explicit not-stopped contract | R7 | FIXED |
+| Docker cancellation did not stop execution | Runner blocked without monitor | `environment/docker.py` | fake-client cancellation test only | R3 | CANNOT VERIFY |
+| Running subagent cancellation was ineffective | Only `Future.cancel()` was used | `agents/supervisor.py` | parent propagation and bounded close tests | R7 | FIXED |
+| MCP timeout hung in executor shutdown | Context manager waited for blocked reader | `mcp/transports/stdio.py` | process, pipe and drainer assertions | R8 | FIXED |
+| MCP stderr could deadlock stdout | stderr pipe was never drained | `mcp/transports/stdio.py` | stdio transport coverage | R8 | FIXED |
+| Hook timeout left descendants alive | Direct subprocess timeout lacked process group | `hooks/subprocess_executor.py` | hook timeout coverage | R3 | FIXED |
+| OpenAI resent compacted blocks | Adapter serialized stale `message.blocks` | `llm/openai_client.py` | `test_openai_uses_compacted_legacy_blocks` | R4 | FIXED |
+| Factory only reported feature flags | Feature services were not constructed | `runtime/factory.py` | shared identity and end-to-end service tests | R6 | FIXED |
+| MCP publication was non-transactional | Registry mutated before discovery completed | `mcp/manager.py` | failure rollback and successful replacement tests | R8 | FIXED |
+| Cron weekday was Python-native | Monday=0 was passed to cron | `scheduler/parser.py` | alias/list/range/step and DOM/DOW tests | R8 | FIXED |
+| Trust closing tags were malformed | Closing tag omitted trust qualifier | `context/sources.py` | paired labels and injection rejection tests | R8 | FIXED |
+
+## Second independent review (R5-R8)
+
+| Review issue | Resolution evidence | Status |
+|---|---|---|
+| H1 mandatory scope and cumulative budgets | Dispatcher requires scope, root scope is explicit, effects fail closed, counters live on scope, blocking calls use the bounded execution adapter | PARTIALLY FIXED |
+| H2 shared Factory dependency graph | `HarnessServices` owns the single registry/store graph; MCP, worktree, team and worker identity and end-to-end tests use those instances | FIXED |
+| H3 worker and subagent lifecycle | cooperative task scopes, retained lease for non-stopping runners, terminal failure states, expired reclaim, parent cancellation, active-handle cleanup and bounded close | FIXED |
+| H4 transactional worktree lifecycle | real-Git failure injection covers record and Task CAS failures; remove/missing reconciliation clears Task bindings; failed cleanup records an orphan when persistence remains available | FIXED |
+| M1 subagent cancellation and cleanup | parent-linked tokens, active-only limit, completed result archive and bounded close with explicit false result for non-cooperative runners | FIXED |
+| M2 structured task effects | description inference removed; API accepts validated effects; missing legacy effects load as an empty read-only set | FIXED |
+| M3 MCP publication and stdio ownership | manager lock, public snapshots/replacement, rollback/replacement tests, process-group termination, pipe close and bounded drainer join | FIXED |
+| M4 cron and context hardening | Sunday aliases across list/range/step, DOM/DOW OR semantics, invalid expressions, and hostile section-name tests | FIXED |
+
+`H1` remains `PARTIALLY FIXED` because the runtime can stop waiting on a blocked
+Python callback, but Python cannot forcibly terminate a non-cooperative thread.
+Providers and tools that require hard cancellation must implement their own
+subprocess, process, or container boundary. The dispatcher no longer releases a
+capability decision or resets scope budgets while such a call is being observed.
 
 ## Verification boundary
 
-Local unit, integration, ruff, and mypy checks pass. Docker tests using a real daemon and tests against a real external MCP server were not run in this environment; the deterministic fake-client and subprocess tests cover command construction, cancellation signaling, timeout cleanup, and protocol behavior.
+Local unit, integration, ruff, and mypy checks pass. Docker tests using a real
+daemon and tests against a real external MCP server were not run in this
+environment. Local subprocess MCP tests cover publication rollback, successful
+replacement, protocol calls, timeout cleanup, process exit, pipe closure and
+stderr-drainer termination. Real Docker and external MCP behavior remains
+`CANNOT VERIFY` on this host.

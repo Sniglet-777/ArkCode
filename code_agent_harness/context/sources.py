@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -28,6 +29,8 @@ class ContextSource(Protocol):
 def render_sections(sections: list[ContextSection]) -> str:
     rendered: list[str] = []
     for section in sorted(sections, key=lambda item: item.priority):
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", section.name) is None:
+            raise ValueError("Context section name contains unsafe characters.")
         content = section.content[: section.budget]
         rendered.append(
             f"<{section.trust.value}:{section.name}>\n{content}\n"

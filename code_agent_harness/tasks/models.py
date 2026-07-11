@@ -31,9 +31,7 @@ class Task:
         cls, title: str, description: str = "", blocked_by: list[str] | None = None,
         effects: frozenset[str] | None = None,
     ) -> Task:
-        effects = effects if effects is not None else (
-            frozenset({"write"}) if description.strip().lower() == "write source" else frozenset()
-        )
+        effects = effects if effects is not None else frozenset()
         return cls(
             id=f"task_{uuid.uuid4().hex[:8]}",
             title=title,

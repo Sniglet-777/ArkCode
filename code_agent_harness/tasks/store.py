@@ -7,6 +7,8 @@ from pathlib import Path
 from code_agent_harness.persistence.json_store import JsonStore
 from code_agent_harness.tasks.models import Task, TaskStatus
 
+_TASK_EFFECTS = frozenset({"read", "write", "process", "network", "external"})
+
 
 class VersionConflict(RuntimeError):
     """Raised when a caller attempts to overwrite a newer task record."""
@@ -24,6 +26,8 @@ class TaskStore:
         blocked_by: list[str] | None = None,
         effects: frozenset[str] | None = None,
     ) -> Task:
+        if effects is not None and not effects.issubset(_TASK_EFFECTS):
+            raise ValueError("Task effects contain an unsupported value.")
         task = Task.create(title, description, blocked_by, effects)
         self.save(task)
         return task

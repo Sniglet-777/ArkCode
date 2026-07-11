@@ -61,6 +61,10 @@ def test_silent_mcp_timeout_closes_process() -> None:
     with pytest.raises(TimeoutError):
         client.list_tools()
     assert client.process.poll() is not None
+    assert not client._stderr_thread.is_alive()
+    assert client.process.stdin is not None and client.process.stdin.closed
+    assert client.process.stdout is not None and client.process.stdout.closed
+    assert client.process.stderr is not None and client.process.stderr.closed
 
 
 def test_expired_lease_reclaimed_and_stale_save_rejected(tmp_path: Path) -> None:
