@@ -25,7 +25,8 @@ from code_agent_harness.llm.base import (
     ToolUseBlock,
 )
 from code_agent_harness.persistence.transcript import TranscriptStore
-from code_agent_harness.runtime.bounded import run_bounded
+from code_agent_harness.runtime.bounded import BoundedExecutionManager, run_bounded
+from code_agent_harness.runtime.cancellation import CancellationError
 from code_agent_harness.runtime.errors import (
     RecoveryConfig,
     RecoveryState,
@@ -33,7 +34,7 @@ from code_agent_harness.runtime.errors import (
     is_prompt_too_long_error,
     with_retry,
 )
-from code_agent_harness.runtime.execution_scope import ExecutionScope
+from code_agent_harness.runtime.execution_scope import ExecutionScope, ScopeInactiveError
 from code_agent_harness.runtime.models import AgentTurnResult, StopReason
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tools.dispatcher import ToolDispatcher
@@ -71,6 +72,7 @@ class AgentLoop:
         recovery_config: RecoveryConfig | None = None,
         default_max_tokens: int = 8_000,
         scope: ExecutionScope | None = None,
+        execution_manager: BoundedExecutionManager | None = None,
     ) -> None:
         self.llm = llm
         self.context = context
@@ -89,6 +91,12 @@ class AgentLoop:
             capabilities=frozenset({"read", "write", "process", "external"}),
             max_turns=max_turns,
             max_tool_calls=max_turns * 8,
+        )
+        dispatcher_manager = getattr(dispatcher, "execution_manager", None)
+        self.execution_manager = execution_manager or (
+            dispatcher_manager
+            if isinstance(dispatcher_manager, BoundedExecutionManager)
+            else BoundedExecutionManager()
         )
 
     def run_turn(self, user_input: str) -> AgentTurnResult:
@@ -156,6 +164,9 @@ class AgentLoop:
                         replace(current_request, model=state.current_model)
                     ),
                     self.scope,
+                    manager=self.execution_manager,
+                    kind="llm.complete",
+                    effect="network",
                 )
 
             try:
@@ -183,6 +194,13 @@ class AgentLoop:
                 )
                 return AgentTurnResult(error_msg, turn, False)
             except Exception as exc:
+                if isinstance(exc, (CancellationError, ScopeInactiveError)):
+                    reason = (
+                        StopReason.DEADLINE
+                        if isinstance(exc, ScopeInactiveError)
+                        else StopReason.CANCELLED
+                    )
+                    return AgentTurnResult(str(exc), turn, True, reason)
                 try:
                     self.scope.check_active()
                 except RuntimeError as scope_exc:

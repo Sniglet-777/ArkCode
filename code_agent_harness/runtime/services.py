@@ -12,6 +12,7 @@ from code_agent_harness.mcp.registry import MCPRegistry
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
 from code_agent_harness.persistence.worktree_store import WorktreeStore
+from code_agent_harness.runtime.bounded import BoundedExecutionManager
 from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tasks.store import TaskStore
@@ -38,3 +39,4 @@ class HarnessServices:
     policy: PolicyEngine
     dispatcher: ToolDispatcher
     context: ContextManager
+    executions: BoundedExecutionManager

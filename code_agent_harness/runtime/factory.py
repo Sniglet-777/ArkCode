@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from code_agent_harness.runtime.bounded import ExecutionCloseReport
 from code_agent_harness.runtime.loop import AgentLoop
 from code_agent_harness.runtime.services import HarnessServices
 
@@ -31,8 +32,8 @@ class Harness:
     services: dict[str, object]
     dependencies: HarnessServices
 
-    def health(self) -> dict[str, str]:
-        health: dict[str, str] = {}
+    def health(self) -> dict[str, object]:
+        health: dict[str, object] = {}
         for name, enabled in vars(self.features).items():
             if not enabled:
                 health[name] = "disabled"
@@ -43,7 +44,12 @@ class Harness:
                 if service is not None and self._wired(name, service)
                 else "error"
             )
+        health["executions"] = self.dependencies.executions.health()
         return health
+
+    def close(self, timeout: float = 2) -> ExecutionCloseReport:
+        """Bounded shutdown report for tracked cooperative executions."""
+        return self.dependencies.executions.close(timeout)
 
     def _wired(self, name: str, service: object) -> bool:
         if name == "mcp":

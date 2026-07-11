@@ -54,3 +54,18 @@ environment. Local subprocess MCP tests cover publication rollback, successful
 replacement, protocol calls, timeout cleanup, process exit, pipe closure and
 stderr-drainer termination. Real Docker and external MCP behavior remains
 `CANNOT VERIFY` on this host.
+
+## Third independent review - confirmed High findings
+
+| Finding | Resolution evidence | Status |
+|---|---|---|
+| H-2 public task status bypass | `task_update` is metadata-only; claim creates execution id; one explicit TaskStore transition table checks owner, execution id and current status under lock | FIXED |
+| H-3 anonymous daemon bounded calls | shared Factory execution manager retains non-daemon LLM/tool handles, limits active calls, reports health/close, and discards late results | FIXED |
+
+Cooperative cancellation is implemented and accurately reports operations that
+have not exited. It is not hard cancellation. Process, subprocess, and container
+hard-runner lifecycles are contract-only with adapters unavailable. A tool that
+explicitly requires hard deadline semantics fails closed before invocation.
+The final generic-invariance blocker was resolved at the heterogeneous registry
+boundary without covariance, ignores, or public API type erasure; all pytest,
+ruff, mypy, and diff gates pass.

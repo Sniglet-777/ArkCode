@@ -11,8 +11,13 @@ from code_agent_harness.permissions.approval import (
 from code_agent_harness.permissions.decisions import Decision
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
-from code_agent_harness.runtime.bounded import run_bounded
-from code_agent_harness.runtime.execution_scope import ExecutionScope
+from code_agent_harness.runtime.bounded import (
+    BoundedExecutionManager,
+    HardExecutionUnavailable,
+    run_bounded,
+)
+from code_agent_harness.runtime.cancellation import CancellationError
+from code_agent_harness.runtime.execution_scope import ExecutionScope, ScopeInactiveError
 from code_agent_harness.tools.base import ToolContext, ToolResult
 from code_agent_harness.tools.registry import ToolRegistry
 from code_agent_harness.tools.validation import validate_input
@@ -33,6 +38,7 @@ class ToolDispatcher:
         hooks: HookManager,
         transcript: TranscriptStore | None = None,
         approval_broker: ApprovalBroker | None = None,
+        execution_manager: BoundedExecutionManager | None = None,
     ) -> None:
         self.registry = registry
         self.context = context
@@ -40,6 +46,7 @@ class ToolDispatcher:
         self.hooks = hooks
         self.transcript = transcript
         self.approval_broker = approval_broker or DenyApprovalBroker()
+        self.execution_manager = execution_manager or BoundedExecutionManager()
 
     def dispatch(
         self, name: str, tool_input: dict[str, object], scope: ExecutionScope
@@ -101,7 +108,26 @@ class ToolDispatcher:
                 )
 
         try:
-            tool_result = run_bounded(lambda: tool.run(tool_input, self.context), scope)
+            tool_result = run_bounded(
+                lambda: tool.run(tool_input, self.context),
+                scope,
+                manager=self.execution_manager,
+                kind=f"tool:{name}",
+                effect=effect_name,
+                require_hard=bool(getattr(tool, "requires_hard_deadline", False)),
+            )
+        except HardExecutionUnavailable as exc:
+            return ToolResult(
+                False,
+                str(exc),
+                {
+                    "tool": name,
+                    "effect": effect_name,
+                    "error_code": "hard_execution_adapter_unavailable",
+                },
+            )
+        except (CancellationError, ScopeInactiveError):
+            raise
         except Exception as exc:
             scope.check_active()
             tool_result = ToolResult(False, f"Tool failed: {exc}", {"tool": name})

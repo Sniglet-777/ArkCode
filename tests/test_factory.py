@@ -25,7 +25,9 @@ def _init_repo(root: Path) -> None:
 
 def test_minimal_factory_keeps_advanced_features_off(tmp_path: Path) -> None:
     harness = HarnessFactory().build(tmp_path)
-    assert all(value == "disabled" for value in harness.health().values())
+    health = harness.health()
+    assert all(health[name] == "disabled" for name in vars(harness.features))
+    assert health["executions"]["cooperative_execution"] == "implemented"
 
 
 def test_feature_dependencies_fail_closed() -> None:

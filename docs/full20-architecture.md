@@ -4,6 +4,7 @@
 
 ```text
 CLI/API -> HarnessFactory -> AgentLoop -> ContextManager -> LLM adapter
+                         \-> BoundedExecutionManager -> retained LLM/tool handles
                          \-> ToolDispatcher -> hooks -> policy -> approval
                                             -> Environment -> tool/MCP
                          \-> transcript/checkpoint/artifact redaction
@@ -16,6 +17,10 @@ durable services: TaskStore -> Background -> Scheduler
 The core loop owns orchestration only. Provider blocks live in `llm/models.py`;
 Anthropic/OpenAI wire dictionaries live in their adapters. `ExecutionScope`
 owns identity, capability, turn/tool/deadline limits and cancellation.
+`HarnessServices` owns one `BoundedExecutionManager`; AgentLoop and
+ToolDispatcher share it. Cooperative timeout moves a live call to cancelling,
+retains its handle, and discards any late result. Health and bounded close expose
+unexited calls, with a fixed active limit.
 
 ## Durable Boundaries
 
@@ -33,3 +38,5 @@ owns identity, capability, turn/tool/deadline limits and cancellation.
 worktrees; autonomy requires teams and worktrees. Invalid combinations fail
 before runtime construction. Scheduler and autonomy expose finite `tick()` or
 `step()` calls; imports and the normal REPL start no service daemon.
+Process, subprocess, and container hard-runner protocols are contract-only and
+have no concrete Factory adapter; requests requiring them fail closed.

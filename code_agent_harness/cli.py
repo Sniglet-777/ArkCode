@@ -29,6 +29,7 @@ from code_agent_harness.permissions.approval import InteractiveApprovalBroker
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
 from code_agent_harness.persistence.worktree_store import WorktreeStore
+from code_agent_harness.runtime.bounded import BoundedExecutionManager
 from code_agent_harness.runtime.errors import RecoveryConfig
 from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.runtime.loop import AgentLoop
@@ -138,6 +139,7 @@ def build_services(root: Path | None = None) -> HarnessServices:
         default_write=config.permissions.default_write,
         network=config.permissions.network,
     )
+    executions = BoundedExecutionManager()
     dispatcher = ToolDispatcher(
         registry,
         tool_context,
@@ -145,6 +147,7 @@ def build_services(root: Path | None = None) -> HarnessServices:
         hooks,
         transcript,
         approval_broker=InteractiveApprovalBroker(),
+        execution_manager=executions,
     )
     context = ContextManager(
         config.workspace.root,
@@ -185,6 +188,7 @@ def build_services(root: Path | None = None) -> HarnessServices:
         policy=policy,
         dispatcher=dispatcher,
         context=context,
+        executions=executions,
     )
 
 
@@ -212,6 +216,7 @@ def build_loop(
         recovery_config=recovery_config,
         default_max_tokens=config.runtime.default_max_tokens,
         scope=services.scope,
+        execution_manager=services.executions,
     )
     services.hooks.run(
         HookType.SESSION_START, "*", {"session_id": services.session.id}
@@ -323,6 +328,7 @@ def main() -> None:
         background = loop.dispatcher.context.background
         if background is not None:
             background.close()
+        loop.execution_manager.close()
         environment = loop.dispatcher.context.environment
         close = getattr(environment, "close", None)
         if callable(close):

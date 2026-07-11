@@ -183,3 +183,25 @@ failed attempts or safety-driven deviations from the teaching source.
   Concrete process/container adapters remain responsible for whole-tree cleanup.
 - Verification boundary: fake hard runner is covered. Real Docker cancellation
   and real external process-tree behavior are CANNOT VERIFY on this host.
+
+## Third Review - Task And Bounded Execution Boundaries
+
+- Task lifecycle writes now use one explicit transition table. Claim creates the
+  execution identity atomically; runtime transitions compare owner, execution id,
+  current status, and allowed target while holding the TaskStore lock. Public
+  `task_update` edits metadata only and cannot write runtime lifecycle fields.
+- LLM and tool Python calls now share one Factory-owned
+  `BoundedExecutionManager`. Cooperative calls use retained non-daemon handles,
+  an active limit, health snapshots, bounded close, and late-result discard.
+  Timeout/cancel means `cancelling`, not that Python code was forcibly stopped.
+- Tools explicitly requiring hard deadline semantics fail closed before their
+  function starts because no concrete hard adapter is installed.
+- s20 comparison: `agent_loop` invokes LLM/tools directly; teammate, background,
+  and cron work uses daemon threads without retained handles or hard timeout.
+  The execution registry and lifecycle/execution-id CAS are Harness additions.
+- Capability boundary: cooperative cancellation and tracked bounded execution are
+  implemented. Process, subprocess, and container hard runners are contract-only
+  and adapter unavailable. Real Docker daemon behavior remains CANNOT VERIFY.
+- Blocker resolution: heterogeneous execution storage erases result type only at
+  `_Execution[Any]`; generic helpers preserve arbitrary result types. Final gates:
+  focused `49 + 8` passed, full `404 passed, 5 skipped`, ruff and mypy passed.

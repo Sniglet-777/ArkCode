@@ -42,6 +42,15 @@ Line numbers below refer to that file as inspected for this change.
     string statuses, and direct handler invocation cannot be copied. The Harness
     instead adds explicit runner modes, cancellation scopes, bounded close,
     owner-checked CAS transitions, and confirmed-exit lease release.
+11. `agent_loop` (`1955-2058`) calls the LLM and Python tool handlers directly.
+    It has no execution registry, retained invocation handle, active limit, late
+    result quarantine, health report, or bounded cooperative close. The daemon
+    teammate/background threads (`826-827`, `1305`) and daemon cron threads
+    (`1528`, `2094-2095`) are not evidence of hard timeout or resource cleanup.
+12. The Harness cooperative bounded-execution manager is therefore a new safety
+    constraint: it retains non-daemon invocation handles, reports
+    `running`/`cancelling`/`stuck`, limits active calls, discards late results,
+    and reports incomplete bounded close. It still cannot kill Python code.
 
 ## Boundary conclusion
 
@@ -50,3 +59,5 @@ runner timeout cleanup. Its daemon-thread behavior is only a teaching reference
 for scheduling order. Cooperative cancellation in the Harness remains
 cooperative: a Python callback that never observes its `ExecutionScope` cannot
 be stopped immediately or safely killed as a thread.
+Process, subprocess, and container hard-runner interfaces remain contract-only;
+no concrete adapter is inherited from s20 or wired into the formal Factory.

@@ -20,6 +20,9 @@
    Dirty or ahead worktrees are kept, never force removed.
 8. Autonomous workers have task/runtime budgets, pause/cancel and no-task idle
    behavior that does not invoke a model or runner.
+9. LLM and Python tool calls share a bounded cooperative execution registry.
+   Deadline/cancel retains live handles and late results are discarded; health
+   and bounded close never describe an uncooperative thread as stopped.
 
 ## Residual Trust
 
@@ -29,3 +32,6 @@
   secret files and minimizing tool inputs.
 - Worktree merge is deliberately a human review operation; no automatic merge
   or force cleanup is implemented.
+- Cooperative Python execution cannot be forcibly terminated. Tools requiring a
+  hard deadline fail closed while process/subprocess/container adapters remain
+  unavailable. Docker daemon behavior is CANNOT VERIFY on this host.

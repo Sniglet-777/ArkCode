@@ -109,7 +109,9 @@ def test_factory_exposes_enabled_services(tmp_path: Path) -> None:
     features = FeatureSet(agents=True, skills=True, scheduler=True, mcp=True, worktrees=True,
                           teams=True, autonomy=True)
     harness = HarnessFactory().build(tmp_path, features)
-    assert all(value == "enabled" for value in harness.health().values())
+    health = harness.health()
+    assert all(health[name] == "enabled" for name in vars(features))
+    assert health["executions"]["cooperative_execution"] == "implemented"
     assert harness.get("scheduler") is not None
 
 
