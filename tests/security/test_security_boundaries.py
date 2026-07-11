@@ -50,7 +50,9 @@ def test_noninteractive_deny_has_no_shell_side_effect(tmp_path: Path) -> None:
         approval_broker=DenyApprovalBroker(),
     )
 
-    result = dispatcher.dispatch("run_shell", {"command": "touch denied.txt"})
+    from code_agent_harness.runtime.execution_scope import ExecutionScope
+    scope = ExecutionScope("s", "a", tmp_path, frozenset({"process"}), 10, 10)
+    result = dispatcher.dispatch("run_shell", {"command": "touch denied.txt"}, scope)
 
     assert not result.ok
     assert not (tmp_path / "denied.txt").exists()

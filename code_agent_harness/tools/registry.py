@@ -1,21 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, cast
 
 from code_agent_harness.llm.base import ToolSpec
-from code_agent_harness.tools.base import Tool, ToolEffect
-
-_EFFECTS = {
-    "read_file": ToolEffect.READ,
-    "list_files": ToolEffect.READ,
-    "search_text": ToolEffect.READ,
-    "write_file": ToolEffect.WRITE,
-    "edit_file": ToolEffect.WRITE,
-    "run_shell": ToolEffect.PROCESS,
-    "background_run": ToolEffect.PROCESS,
-    "mcp_connect": ToolEffect.EXTERNAL,
-}
+from code_agent_harness.tools.base import Tool
 
 
 class ToolRegistry:
@@ -24,7 +12,7 @@ class ToolRegistry:
 
     def register(self, tool: Tool) -> None:
         if not hasattr(tool, "effect"):
-            cast(Any, tool).effect = _EFFECTS.get(tool.name, ToolEffect.WRITE)
+            raise ValueError(f"Tool {tool.name} must declare an effect.")
         self._tools[tool.name] = tool
 
     def register_many(self, tools: Sequence[Tool]) -> None:
@@ -40,7 +28,7 @@ class ToolRegistry:
                 tool.name,
                 tool.description,
                 tool.input_schema,
-                str(getattr(tool, "effect", ToolEffect.WRITE)),
+                str(tool.effect),
             )
             for tool in sorted(self._tools.values(), key=lambda item: item.name)
         ]

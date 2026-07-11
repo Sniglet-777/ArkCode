@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class ReadFileTool:
+    effect = ToolEffect.READ
     name = "read_file"
     description = "Read a text file from the workspace."
     input_schema = {
@@ -22,6 +23,7 @@ class ReadFileTool:
 
 
 class WriteFileTool:
+    effect = ToolEffect.WRITE
     name = "write_file"
     description = "Write a text file inside the workspace."
     input_schema = {
@@ -38,6 +40,7 @@ class WriteFileTool:
 
 
 class ListFilesTool:
+    effect = ToolEffect.READ
     name = "list_files"
     description = "List files in the workspace."
     input_schema = {"type": "object", "properties": {}}
@@ -45,4 +48,3 @@ class ListFilesTool:
     def run(self, tool_input: dict[str, Any], ctx: ToolContext) -> ToolResult:
         files = ctx.environment.list_files()
         return ToolResult(True, "\n".join(files) if files else "(no files)", {"count": len(files)})
-

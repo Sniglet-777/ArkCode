@@ -31,7 +31,9 @@ def _dispatcher(tmp_path: Path) -> ToolDispatcher:
 
 
 def test_tool_schema_rejects_missing_input_before_execution(tmp_path: Path) -> None:
-    result = _dispatcher(tmp_path).dispatch("read_file", {})
+    from code_agent_harness.runtime.execution_scope import ExecutionScope
+    scope = ExecutionScope("s", "a", tmp_path, frozenset({"read"}), 10, 10)
+    result = _dispatcher(tmp_path).dispatch("read_file", {}, scope)
 
     assert not result.ok
     assert result.metadata["error_code"] == "invalid_input"

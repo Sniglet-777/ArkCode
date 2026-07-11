@@ -230,7 +230,7 @@ def render_command(loop: AgentLoop, user_input: str) -> str | None:
         if registry is None:
             return "MCP registry is not configured."
         if args == ["connect", "mock"]:
-            result = loop.dispatcher.dispatch("mcp_connect", {"server": "mock"})
+            result = loop.dispatcher.dispatch("mcp_connect", {"server": "mock"}, loop.scope)
             if result.ok:
                 loop.registry.register_many(MCPAdapter(registry).tools_for_server("mock"))
             return result.content

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from code_agent_harness.hooks.manager import HookManager
 from code_agent_harness.hooks.payloads import HookType
 from code_agent_harness.permissions.approval import (
@@ -13,9 +11,8 @@ from code_agent_harness.permissions.approval import (
 from code_agent_harness.permissions.decisions import Decision
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
-
-if TYPE_CHECKING:
-    from code_agent_harness.runtime.execution_scope import ExecutionScope
+from code_agent_harness.runtime.bounded import run_bounded
+from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.tools.base import ToolContext, ToolResult
 from code_agent_harness.tools.registry import ToolRegistry
 from code_agent_harness.tools.validation import validate_input
@@ -45,18 +42,23 @@ class ToolDispatcher:
         self.approval_broker = approval_broker or DenyApprovalBroker()
 
     def dispatch(
-        self, name: str, tool_input: dict[str, object], scope: ExecutionScope | None = None
+        self, name: str, tool_input: dict[str, object], scope: ExecutionScope
     ) -> ToolResult:
         tool = self.registry.get(name)
         if tool is None:
             return ToolResult(False, f"Unknown tool: {name}", {"tool": name})
-        if scope is not None:
-            effect = str(getattr(tool, "effect", "write"))
-            if effect not in scope.capabilities:
-                return ToolResult(
-                    False, f"Scope does not allow tool effect: {effect}.",
-                    {"error_code": "scope_capability_denied", "effect": effect},
-                )
+        scope.check_active()
+        effect = getattr(tool, "effect", None)
+        if effect is None:
+            return ToolResult(
+                False, "Tool has no declared effect.", {"error_code": "missing_effect"}
+            )
+        effect_name = str(effect)
+        if effect_name not in scope.capabilities:
+            return ToolResult(
+                False, f"Scope does not allow tool effect: {effect_name}.",
+                {"error_code": "scope_capability_denied", "effect": effect_name},
+            )
         validation_errors = validate_input(tool.input_schema, tool_input)
         if validation_errors:
             return ToolResult(
@@ -99,8 +101,9 @@ class ToolDispatcher:
                 )
 
         try:
-            tool_result = tool.run(tool_input, self.context)
+            tool_result = run_bounded(lambda: tool.run(tool_input, self.context), scope)
         except Exception as exc:
+            scope.check_active()
             tool_result = ToolResult(False, f"Tool failed: {exc}", {"tool": name})
 
         self.hooks.run(

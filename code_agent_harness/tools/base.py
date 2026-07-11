@@ -44,5 +44,6 @@ class Tool(Protocol):
     name: str
     description: str
     input_schema: dict[str, Any]
+    effect: ToolEffect
 
     def run(self, tool_input: dict[str, Any], ctx: ToolContext) -> ToolResult: ...

@@ -4,10 +4,11 @@ from typing import Any
 
 from code_agent_harness.llm.base import ToolSpec
 from code_agent_harness.mcp.registry import MCPRegistry
-from code_agent_harness.tools.base import Tool, ToolContext, ToolResult
+from code_agent_harness.tools.base import Tool, ToolContext, ToolEffect, ToolResult
 
 
 class MCPTool(Tool):
+    effect = ToolEffect.EXTERNAL
     def __init__(self, server: str, tool_name: str, spec: ToolSpec, registry: MCPRegistry) -> None:
         self.server = server
         self.tool_name = tool_name

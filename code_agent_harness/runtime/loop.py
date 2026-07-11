@@ -25,6 +25,7 @@ from code_agent_harness.llm.base import (
     ToolUseBlock,
 )
 from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.runtime.bounded import run_bounded
 from code_agent_harness.runtime.errors import (
     RecoveryConfig,
     RecoveryState,
@@ -109,12 +110,12 @@ class AgentLoop:
         max_tokens = self.default_max_tokens
         final_text = ""
         tools_executed_this_turn = False
-        tool_calls = 0
-
         effective_max_turns = min(self.max_turns, self.scope.max_turns)
-        for turn in range(1, effective_max_turns + 1):
+        turns_this_call = 0
+        while self.scope.turns_used < effective_max_turns:
+            turn = turns_this_call + 1
             try:
-                self.scope.check_active()
+                self.scope.consume_turn(self.max_turns)
             except RuntimeError as exc:
                 reason = (
                     StopReason.CANCELLED
@@ -122,6 +123,7 @@ class AgentLoop:
                     else StopReason.DEADLINE
                 )
                 return AgentTurnResult(str(exc), turn - 1, True, reason)
+            turns_this_call += 1
             # ── 1. 压缩上下文 ──
             self.session.messages = self.context.compact_messages(self.session.messages)
 
@@ -149,7 +151,12 @@ class AgentLoop:
                 )
 
             def complete_current_request(current_request: LLMRequest = request) -> LLMResponse:
-                return self.llm.complete(replace(current_request, model=state.current_model))
+                return run_bounded(
+                    lambda: self.llm.complete(
+                        replace(current_request, model=state.current_model)
+                    ),
+                    self.scope,
+                )
 
             try:
                 response = with_retry(
@@ -176,6 +183,15 @@ class AgentLoop:
                 )
                 return AgentTurnResult(error_msg, turn, False)
             except Exception as exc:
+                try:
+                    self.scope.check_active()
+                except RuntimeError as scope_exc:
+                    reason = (
+                        StopReason.CANCELLED
+                        if self.scope.cancellation.cancelled
+                        else StopReason.DEADLINE
+                    )
+                    return AgentTurnResult(str(scope_exc), turn, True, reason)
                 if is_prompt_too_long_error(exc) and not state.has_attempted_reactive_compact:
                     # prompt-too-long → reactive compact 后重试
                     state.has_attempted_reactive_compact = True
@@ -260,8 +276,9 @@ class AgentLoop:
             # 有 tool_calls → 执行工具
             tools_executed_this_turn = True
             for call in response.tool_calls:
-                tool_calls += 1
-                if tool_calls > self.scope.max_tool_calls:
+                try:
+                    self.scope.consume_tool_call()
+                except RuntimeError:
                     return AgentTurnResult(
                         "Tool-call budget exhausted.", turn, True, StopReason.TOOL_BUDGET
                     )
@@ -278,16 +295,7 @@ class AgentLoop:
                     "tool_call",
                     {"id": call.id, "tool": call.name, "input": call.input},
                 )
-                tool = self.registry.get(call.name)
-                effect = str(getattr(tool, "effect", "write")) if tool is not None else None
-                if effect is not None and effect not in self.scope.capabilities:
-                    from code_agent_harness.tools.base import ToolResult
-                    tool_result = ToolResult(
-                        False, f"Scope does not allow tool effect: {effect}.",
-                        {"error_code": "scope_capability_denied", "effect": effect},
-                    )
-                else:
-                    tool_result = self.dispatcher.dispatch(call.name, call.input)
+                tool_result = self.dispatcher.dispatch(call.name, call.input, self.scope)
                 self.session.messages.append(
                     Message(
                         role="tool",
@@ -300,7 +308,7 @@ class AgentLoop:
 
         return AgentTurnResult(
             final_text or "Max turns reached.",
-            effective_max_turns,
+            turns_this_call,
             False,
             StopReason.TURN_BUDGET,
         )

@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class SearchTextTool:
+    effect = ToolEffect.READ
     name = "search_text"
     description = "Search for literal text in workspace files."
     input_schema = {

@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import Any
 
 from code_agent_harness.tasks.graph import TaskGraph
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class TaskCreateTool:
+    effect = ToolEffect.WRITE
     name = "task_create"
     description = "Create a persistent task."
     input_schema = {
@@ -31,6 +32,7 @@ class TaskCreateTool:
 
 
 class TaskListTool:
+    effect = ToolEffect.READ
     name = "task_list"
     description = "List persistent tasks."
     input_schema = {"type": "object", "properties": {}}
@@ -44,6 +46,7 @@ class TaskListTool:
 
 
 class TaskUpdateTool:
+    effect = ToolEffect.WRITE
     name = "task_update"
     description = "Update task status."
     input_schema = {
@@ -63,4 +66,3 @@ class TaskUpdateTool:
             return ToolResult(False, f"Task {task_id} is blocked by unfinished dependencies.")
         task = ctx.task_store.update_status(task_id, status)  # type: ignore[arg-type]
         return ToolResult(True, f"{task.id} -> {task.status}", {"task_id": task.id})
-

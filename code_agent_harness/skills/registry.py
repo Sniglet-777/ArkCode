@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from code_agent_harness.runtime.execution_scope import ExecutionScope
+
 
 @dataclass(frozen=True)
 class SkillManifest:
@@ -52,11 +54,12 @@ class SkillRegistry:
     def catalog(self) -> list[SkillManifest]:
         return [self._skills[name] for name in sorted(self._skills)]
 
-    def load(self, name: str, capabilities: frozenset[str]) -> str:
+    def load(self, name: str, scope: ExecutionScope) -> str:
+        scope.check_active()
         manifest = self._skills.get(name)
         if manifest is None:
             raise KeyError(f"Unknown skill: {name}")
-        if not manifest.allowed_tools.issubset(capabilities):
+        if not manifest.allowed_tools.issubset(scope.capabilities):
             raise PermissionError("Skill requests tools outside the execution scope.")
         _, body = self._parse(manifest.path.read_text(encoding="utf-8"))
         return body[: self.max_chars]

@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class TodoUpdateTool:
+    effect = ToolEffect.WRITE
     name = "todo_update"
     description = "Replace current session todo items."
     input_schema = {

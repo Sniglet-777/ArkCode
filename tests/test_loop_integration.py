@@ -126,7 +126,9 @@ class TestLoopToolCalls:
         assert result.text == "All done."
         assert result.stopped is True
         # dispatcher 应被调用一次
-        loop.dispatcher.dispatch.assert_called_once_with("bash", {"command": "ls"})
+        loop.dispatcher.dispatch.assert_called_once_with(
+            "bash", {"command": "ls"}, loop.scope
+        )
 
     def test_multiple_tool_calls(self, tmp_path):
         """LLM 发起多个 tool_calls。"""

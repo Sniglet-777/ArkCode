@@ -3,6 +3,10 @@ from __future__ import annotations
 import threading
 
 
+class CancellationError(RuntimeError):
+    pass
+
+
 class CancellationToken:
     def __init__(self) -> None:
         self._event = threading.Event()
@@ -16,4 +20,4 @@ class CancellationToken:
 
     def raise_if_cancelled(self) -> None:
         if self.cancelled:
-            raise RuntimeError("Execution cancelled.")
+            raise CancellationError("Execution cancelled.")
