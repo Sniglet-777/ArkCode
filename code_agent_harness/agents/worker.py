@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import threading
 import time
-import uuid
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -152,21 +151,21 @@ class AutonomousWorker:
                 and claimed.worktree_id is None
             ):
                 self.tasks.transition(
-                    claimed.id, owner=self.worker_id, from_statuses=frozenset({"in_progress"}),
+                    claimed.id, owner=self.worker_id, execution_id=claimed.execution_id or "",
+                    from_statuses=frozenset({"in_progress"}),
                     status="blocked", result="worktree required", release=True,
                     execution_active=False,
                 )
                 return "worktree_required"
             if self.runner_mode is RunnerMode.COOPERATIVE and claimed.effects & _HARD_EFFECTS:
                 self.tasks.transition(
-                    claimed.id, owner=self.worker_id, from_statuses=frozenset({"in_progress"}),
+                    claimed.id, owner=self.worker_id, execution_id=claimed.execution_id or "",
+                    from_statuses=frozenset({"in_progress"}),
                     status="blocked",
                     result="hard-cancellable runner required for side-effecting deadline task",
                     release=True, execution_active=False,
                 )
                 return "runner_mode_required"
-            claimed.execution_id = uuid.uuid4().hex
-            self.tasks.save(claimed)
             scope = self._make_scope(claimed)
             with self._state_lock:
                 self._active_scope = scope
@@ -191,7 +190,7 @@ class AutonomousWorker:
         error_box: list[BaseException] = []
         thread = threading.Thread(
             target=self._cooperative_target,
-            args=(task.id, scope, result_box, error_box),
+            args=(task.id, task.execution_id or "", scope, result_box, error_box),
             daemon=False,
             name=f"autonomous-{self.worker_id}-{task.id}",
         )
@@ -202,18 +201,21 @@ class AutonomousWorker:
         thread.join(remaining)
         if thread.is_alive() or self.cancelled:
             reason = "cancelled" if self.cancelled else "runtime deadline exceeded"
-            self._request_cancelling(task.id, reason)
+            self._request_cancelling(task.id, task.execution_id or "", reason)
             scope.cancellation.cancel()
             thread.join(self.policy.cancellation_grace_seconds)
             if thread.is_alive():
-                self._mark_stuck(task.id, "cancellation requested; cooperative runner did not stop")
+                self._mark_stuck(
+                    task.id, task.execution_id or "",
+                    "cancellation requested; cooperative runner did not stop",
+                )
                 return "stuck"
-            self._finalize_cancelled(task.id, reason)
+            self._finalize_cancelled(task.id, task.execution_id or "", reason)
             return "cancelled" if self.cancelled else "timeout"
-        return self._finish(task.id, result_box, error_box)
+        return self._finish(task.id, task.execution_id or "", result_box, error_box)
 
     def _cooperative_target(
-        self, task_id: str, scope: ExecutionScope,
+        self, task_id: str, execution_id: str, scope: ExecutionScope,
         result_box: list[str], error_box: list[BaseException],
     ) -> None:
         try:
@@ -227,7 +229,9 @@ class AutonomousWorker:
             # this observed exit permits owner/lease release.
             current = self.tasks.get(task_id)
             if current.status in ("cancelling", "stuck"):
-                self._finalize_cancelled(task_id, current.result or "cancelled")
+                self._finalize_cancelled(
+                    task_id, execution_id, current.result or "cancelled"
+                )
             with self._state_lock:
                 self._runner_thread = None
                 self._active_scope = None
@@ -236,12 +240,12 @@ class AutonomousWorker:
     def _run_hard(self, task: Task, scope: ExecutionScope) -> str:
         runner = self.runner
         if not hasattr(runner, "start"):
-            self._fail(task.id, "hard runner does not implement start()")
+            self._fail(task.id, task.execution_id or "", "hard runner does not implement start()")
             return "failed"
         try:
             handle = runner.start(task, scope)
         except BaseException as exc:
-            self._fail(task.id, str(exc))
+            self._fail(task.id, task.execution_id or "", str(exc))
             with self._state_lock:
                 self._active_scope = None
                 self._active_task_id = None
@@ -253,20 +257,23 @@ class AutonomousWorker:
             handle.wait(min(0.05, max(0.0, deadline - time.monotonic())))
         if handle.is_alive() or self.cancelled:
             reason = "cancelled" if self.cancelled else "runtime deadline exceeded"
-            self._request_cancelling(task.id, reason)
+            self._request_cancelling(task.id, task.execution_id or "", reason)
             scope.cancellation.cancel()
             stopped = self._stop_hard_handle(
                 handle, self.policy.cancellation_grace_seconds + self.policy.kill_grace_seconds
             )
             if not stopped:
-                self._mark_stuck(task.id, "hard runner termination failed; cleanup required")
+                self._mark_stuck(
+                    task.id, task.execution_id or "",
+                    "hard runner termination failed; cleanup required",
+                )
                 return "stuck"
-            self._finalize_cancelled(task.id, reason)
+            self._finalize_cancelled(task.id, task.execution_id or "", reason)
             return "cancelled" if self.cancelled else "timeout"
         try:
             result = handle.result()
         except BaseException as exc:
-            self._fail(task.id, str(exc))
+            self._fail(task.id, task.execution_id or "", str(exc))
             return "failed"
         finally:
             handle.close()
@@ -274,7 +281,7 @@ class AutonomousWorker:
                 self._hard_handle = None
                 self._active_scope = None
                 self._active_task_id = None
-        self._complete(task.id, result)
+        self._complete(task.id, task.execution_id or "", result)
         return "completed"
 
     def _stop_hard_handle(self, handle: HardRunnerHandle, timeout: float) -> bool:
@@ -307,44 +314,51 @@ class AutonomousWorker:
                     self._active_task_id = None
         return stopped
 
-    def _finish(self, task_id: str, results: list[str], errors: list[BaseException]) -> str:
+    def _finish(
+        self, task_id: str, execution_id: str,
+        results: list[str], errors: list[BaseException],
+    ) -> str:
         if errors:
-            self._fail(task_id, str(errors[0]))
+            self._fail(task_id, execution_id, str(errors[0]))
             return "failed"
-        self._complete(task_id, results[0])
+        self._complete(task_id, execution_id, results[0])
         return "completed"
 
-    def _request_cancelling(self, task_id: str, result: str) -> None:
+    def _request_cancelling(self, task_id: str, execution_id: str, result: str) -> None:
         with suppress(VersionConflict):
             self.tasks.transition(
-                task_id, owner=self.worker_id, from_statuses=frozenset({"in_progress"}),
+                task_id, owner=self.worker_id, execution_id=execution_id,
+                from_statuses=frozenset({"in_progress"}),
                 status="cancelling", result=result, execution_active=True,
             )
 
-    def _mark_stuck(self, task_id: str, result: str) -> None:
+    def _mark_stuck(self, task_id: str, execution_id: str, result: str) -> None:
         with suppress(VersionConflict):
             self.tasks.transition(
-                task_id, owner=self.worker_id, from_statuses=frozenset({"cancelling"}),
+                task_id, owner=self.worker_id, execution_id=execution_id,
+                from_statuses=frozenset({"cancelling"}),
                 status="stuck", result=result, execution_active=True,
             )
 
-    def _finalize_cancelled(self, task_id: str, result: str) -> None:
+    def _finalize_cancelled(self, task_id: str, execution_id: str, result: str) -> None:
         with suppress(VersionConflict):
             self.tasks.transition(
-                task_id, owner=self.worker_id,
+                task_id, owner=self.worker_id, execution_id=execution_id,
                 from_statuses=frozenset({"cancelling", "stuck"}), status="cancelled",
                 result=result, release=True, execution_active=False,
             )
 
-    def _fail(self, task_id: str, result: str) -> None:
+    def _fail(self, task_id: str, execution_id: str, result: str) -> None:
         self.tasks.transition(
-            task_id, owner=self.worker_id, from_statuses=frozenset({"in_progress"}),
+            task_id, owner=self.worker_id, execution_id=execution_id,
+            from_statuses=frozenset({"in_progress"}),
             status="failed", result=result, release=True, execution_active=False,
         )
 
-    def _complete(self, task_id: str, result: str) -> None:
+    def _complete(self, task_id: str, execution_id: str, result: str) -> None:
         self.tasks.transition(
-            task_id, owner=self.worker_id, from_statuses=frozenset({"in_progress"}),
+            task_id, owner=self.worker_id, execution_id=execution_id,
+            from_statuses=frozenset({"in_progress"}),
             status="completed", result=result, release=True, execution_active=False,
         )
         self.completed += 1

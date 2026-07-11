@@ -230,9 +230,16 @@ def test_persisted_cancelling_and_stuck_tasks_are_not_reclaimed(tmp_path: Path) 
         claimed = tasks.claim(task.id, "lost", lease_seconds=-1)
         assert claimed is not None
         tasks.transition(
-            task.id, owner="lost", from_statuses=frozenset({"in_progress"}),
-            status=status, result="requires reconciliation", execution_active=True,
+            task.id, owner="lost", execution_id=claimed.execution_id or "",
+            from_statuses=frozenset({"in_progress"}),
+            status="cancelling", result="requires reconciliation", execution_active=True,
         )
+        if status == "stuck":
+            tasks.transition(
+                task.id, owner="lost", execution_id=claimed.execution_id or "",
+                from_statuses=frozenset({"cancelling"}), status="stuck",
+                result="requires reconciliation", execution_active=True,
+            )
     worker = AutonomousWorker("new", tasks, lambda task, scope: "duplicate")
     worker.start()
     assert worker.step() == "idle"

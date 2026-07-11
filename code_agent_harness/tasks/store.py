@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from dataclasses import asdict
 from pathlib import Path
 
@@ -10,6 +11,18 @@ from code_agent_harness.tasks.models import Task, TaskStatus
 _TASK_EFFECTS = frozenset(
     {"read", "write", "shell", "process", "network", "external", "external_side_effect"}
 )
+
+_LIFECYCLE_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
+    "pending": frozenset({"in_progress"}),
+    "in_progress": frozenset({"cancelling", "blocked", "completed", "failed"}),
+    "cancelling": frozenset({"cancelled", "stuck"}),
+    "stuck": frozenset({"cancelled"}),
+    "blocked": frozenset(),
+    "completed": frozenset(),
+    "failed": frozenset(),
+    "cancelled": frozenset(),
+    "timed_out": frozenset(),
+}
 
 
 class VersionConflict(RuntimeError):
@@ -61,13 +74,27 @@ class TaskStore:
         return [Task(**{**record, "effects": frozenset(record.get("effects", ()))})
                 for record in self.store.list_records()]
 
-    def update_status(self, task_id: str, status: TaskStatus, owner: str | None = None) -> Task:
-        task = self.get(task_id)
-        task.status = status
-        if owner is not None:
-            task.owner = owner
-        self.save(task)
-        return task
+    def update_metadata(
+        self,
+        task_id: str,
+        *,
+        title: str | None = None,
+        description: str | None = None,
+        effects: frozenset[str] | None = None,
+    ) -> Task:
+        """Update agent-editable fields without exposing runtime lifecycle state."""
+        if effects is not None and not effects.issubset(_TASK_EFFECTS):
+            raise ValueError("Task effects contain an unsupported value.")
+        with self.store.locked():
+            task = self.get(task_id)
+            if title is not None:
+                task.title = title
+            if description is not None:
+                task.description = description
+            if effects is not None:
+                task.effects = effects
+            self._save_unlocked(task)
+            return task
 
     def claim(self, task_id: str, owner: str, lease_seconds: float = 60) -> Task | None:
         with self.store.locked():
@@ -88,6 +115,7 @@ class TaskStore:
             task.status = "in_progress"
             task.owner = owner
             task.lease_until = now + lease_seconds
+            task.execution_id = uuid.uuid4().hex
             task.execution_active = True
             self._save_unlocked(task)
             return task
@@ -106,18 +134,28 @@ class TaskStore:
         task_id: str,
         *,
         owner: str,
+        execution_id: str,
         from_statuses: frozenset[TaskStatus],
         status: TaskStatus,
         result: str | None = None,
         release: bool = False,
         execution_active: bool | None = None,
     ) -> Task:
-        """Atomically apply an owner-checked task lifecycle transition."""
+        """Atomically apply an owner/execution-checked lifecycle transition."""
         with self.store.locked():
             task = self.get(task_id)
-            if task.owner != owner or task.status not in from_statuses:
+            if (
+                task.owner != owner
+                or task.execution_id != execution_id
+                or task.status not in from_statuses
+            ):
                 raise VersionConflict(
-                    f"Task {task_id} is no longer owned by {owner} in {sorted(from_statuses)}."
+                    f"Task {task_id} no longer matches owner {owner}, execution "
+                    f"{execution_id}, and states {sorted(from_statuses)}."
+                )
+            if status not in _LIFECYCLE_TRANSITIONS[task.status]:
+                raise VersionConflict(
+                    f"Illegal task transition: {task.status} -> {status}."
                 )
             task.status = status
             if result is not None:
