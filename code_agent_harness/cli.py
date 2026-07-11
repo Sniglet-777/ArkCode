@@ -28,8 +28,11 @@ from code_agent_harness.mcp.registry import MCPRegistry
 from code_agent_harness.permissions.approval import InteractiveApprovalBroker
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.persistence.worktree_store import WorktreeStore
 from code_agent_harness.runtime.errors import RecoveryConfig
+from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.runtime.loop import AgentLoop
+from code_agent_harness.runtime.services import HarnessServices
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tasks.store import TaskStore
 from code_agent_harness.tasks.todo_store import TodoStore
@@ -105,7 +108,7 @@ def _create_environment(config: HarnessConfig) -> Environment:
     return LocalEnvironment(config.workspace.root, config.runtime.max_tool_output_chars)
 
 
-def build_loop(root: Path | None = None) -> AgentLoop:
+def build_services(root: Path | None = None) -> HarnessServices:
     config = load_config(root)
     llm = _create_llm_client(config)
     environment = _create_environment(config)
@@ -114,6 +117,7 @@ def build_loop(root: Path | None = None) -> AgentLoop:
     transcript.append("sandbox_metadata", config.sandbox.metadata())
     task_store = TaskStore(config.workspace.root)
     todo_store = TodoStore(config.workspace.root)
+    worktree_store = WorktreeStore(config.workspace.root)
     background = BackgroundJobManager(config.workspace.root, environment)
     mcp_registry = MCPRegistry()
     tool_context = ToolContext(
@@ -156,6 +160,39 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         todo_store=todo_store,
         session_id=session.id,
     )
+    scope = ExecutionScope(
+        session_id=session.id,
+        agent_id="main",
+        workspace=config.workspace.root,
+        capabilities=frozenset({"read", "write", "process", "network", "external"}),
+        max_turns=config.runtime.max_turns,
+        max_tool_calls=config.runtime.max_turns * 8,
+    )
+    return HarnessServices(
+        config=config,
+        llm=llm,
+        environment=environment,
+        session=session,
+        scope=scope,
+        transcript=transcript,
+        tasks=task_store,
+        todos=todo_store,
+        worktree_store=worktree_store,
+        background=background,
+        mcp_registry=mcp_registry,
+        tool_registry=registry,
+        hooks=hooks,
+        policy=policy,
+        dispatcher=dispatcher,
+        context=context,
+    )
+
+
+def build_loop(
+    root: Path | None = None, services: HarnessServices | None = None
+) -> AgentLoop:
+    services = services or build_services(root)
+    config = services.config
     recovery_config = RecoveryConfig(
         max_retries=config.runtime.max_retries,
         max_consecutive_529=config.runtime.max_consecutive_529,
@@ -164,18 +201,21 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         fallback_model=config.llm.fallback_model,
     )
     loop = AgentLoop(
-        llm,
-        context,
-        dispatcher,
-        registry,
-        hooks,
-        transcript,
-        session=session,
+        services.llm,
+        services.context,
+        services.dispatcher,
+        services.tool_registry,
+        services.hooks,
+        services.transcript,
+        session=services.session,
         max_turns=config.runtime.max_turns,
         recovery_config=recovery_config,
         default_max_tokens=config.runtime.default_max_tokens,
+        scope=services.scope,
     )
-    hooks.run(HookType.SESSION_START, "*", {"session_id": session.id})
+    services.hooks.run(
+        HookType.SESSION_START, "*", {"session_id": services.session.id}
+    )
     return loop
 
 

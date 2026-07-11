@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from code_agent_harness.runtime.loop import AgentLoop
+from code_agent_harness.runtime.services import HarnessServices
 
 
 @dataclass(frozen=True)
@@ -28,10 +29,38 @@ class Harness:
     loop: AgentLoop
     features: FeatureSet
     services: dict[str, object]
+    dependencies: HarnessServices
 
     def health(self) -> dict[str, str]:
-        return {name: ("enabled" if name in self.services else "disabled")
-                for name in vars(self.features)}
+        health: dict[str, str] = {}
+        for name, enabled in vars(self.features).items():
+            if not enabled:
+                health[name] = "disabled"
+                continue
+            service = self.services.get(name)
+            health[name] = (
+                "enabled"
+                if service is not None and self._wired(name, service)
+                else "error"
+            )
+        return health
+
+    def _wired(self, name: str, service: object) -> bool:
+        if name == "mcp":
+            return (
+                getattr(service, "tools", None) is self.dependencies.tool_registry
+                and getattr(service, "registry", None) is self.dependencies.mcp_registry
+            )
+        if name == "worktrees":
+            return (
+                getattr(service, "store", None) is self.dependencies.worktree_store
+                and getattr(service, "tasks", None) is self.dependencies.tasks
+            )
+        if name == "teams":
+            return getattr(service, "worktrees", None) is self.dependencies.worktree_store
+        if name == "autonomy":
+            return getattr(service, "tasks", None) is self.dependencies.tasks
+        return True
 
     def get(self, name: str) -> object:
         return self.services[name]
@@ -41,9 +70,10 @@ class HarnessFactory:
     def build(self, root: Path, features: FeatureSet | None = None) -> Harness:
         features = features or FeatureSet()
         features.validate()
-        from code_agent_harness.cli import build_loop
+        from code_agent_harness.cli import build_loop, build_services
 
-        loop = build_loop(root)
+        dependencies = build_services(root)
+        loop = build_loop(root, dependencies)
         services: dict[str, object] = {}
         if features.agents:
             from code_agent_harness.agents import AgentSupervisor
@@ -58,23 +88,26 @@ class HarnessFactory:
             services["scheduler"] = SchedulerEngine(ScheduleStore(root), SystemClock())
         if features.mcp:
             from code_agent_harness.mcp.manager import MCPManager
-            from code_agent_harness.mcp.registry import MCPRegistry
-            from code_agent_harness.tools.registry import ToolRegistry
-            services["mcp"] = MCPManager(MCPRegistry(), ToolRegistry())
+            services["mcp"] = MCPManager(
+                dependencies.mcp_registry, dependencies.tool_registry
+            )
         if features.worktrees:
             from code_agent_harness.environment.worktree import WorktreeManager
-            from code_agent_harness.persistence.worktree_store import WorktreeStore
             services["worktrees"] = WorktreeManager(
-                root, root / ".harness" / "worktrees", WorktreeStore(root)
+                root,
+                root / ".harness" / "worktrees",
+                dependencies.worktree_store,
+                dependencies.tasks,
             )
         if features.teams:
             from code_agent_harness.teams.coordinator import TeamCoordinator
             from code_agent_harness.teams.mailbox import Mailbox
-            services["teams"] = TeamCoordinator(Mailbox(root), "lead")
+            services["teams"] = TeamCoordinator(
+                Mailbox(root), "lead", dependencies.worktree_store
+            )
         if features.autonomy:
             from code_agent_harness.agents.worker import AutonomousWorker
-            from code_agent_harness.tasks.store import TaskStore
             services["autonomy"] = AutonomousWorker(
-                "harness-worker", TaskStore(root), lambda task: "completed"
+                "harness-worker", dependencies.tasks, lambda task: "completed"
             )
-        return Harness(loop, features, services)
+        return Harness(loop, features, services, dependencies)
