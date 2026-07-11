@@ -81,7 +81,7 @@ def test_expired_lease_reclaimed_and_stale_save_rejected(tmp_path: Path) -> None
 def test_worker_enforces_structured_write_effect_and_releases_lease(tmp_path: Path) -> None:
     store = TaskStore(tmp_path)
     task = store.create("edit", "modify config", effects=frozenset({"write"}))
-    worker = AutonomousWorker("w", store, lambda _: "must not run")
+    worker = AutonomousWorker("w", store, lambda task, scope: "must not run")
     worker.start()
     assert worker.step() == "worktree_required"
     saved = store.get(task.id)

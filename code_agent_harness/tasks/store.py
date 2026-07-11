@@ -14,6 +14,7 @@ class VersionConflict(RuntimeError):
 
 class TaskStore:
     def __init__(self, root: Path) -> None:
+        self.root = root.resolve()
         self.store = JsonStore(root / ".harness" / "tasks")
 
     def create(

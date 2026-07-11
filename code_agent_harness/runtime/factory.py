@@ -108,6 +108,6 @@ class HarnessFactory:
         if features.autonomy:
             from code_agent_harness.agents.worker import AutonomousWorker
             services["autonomy"] = AutonomousWorker(
-                "harness-worker", dependencies.tasks, lambda task: "completed"
+                "harness-worker", dependencies.tasks, lambda task, scope: "completed"
             )
         return Harness(loop, features, services, dependencies)

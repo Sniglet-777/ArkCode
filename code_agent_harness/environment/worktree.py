@@ -31,7 +31,6 @@ class WorktreeManager:
             raise ValueError("Unsafe or existing worktree path.")
         base = self.git.run("rev-parse", "HEAD").stdout
         branch = f"agent/{name}"
-        self.git.run("worktree", "add", "-b", branch, str(path), base)
         record = WorktreeRecord(
             f"worktree_{uuid.uuid4().hex[:10]}",
             name,
@@ -42,17 +41,37 @@ class WorktreeManager:
             "active",
             base,
         )
-        self.store.save(record)
-        if self.tasks is not None:
-            try:
+        created = False
+        try:
+            self.git.run("worktree", "add", "-b", branch, str(path), base)
+            created = True
+            self.store.save(record)
+            if self.tasks is not None:
                 task = self.tasks.get(task_id)
                 task.worktree_id = record.id
                 self.tasks.save(task)
-            except Exception:
-                self.git.run("worktree", "remove", "--force", record.path)
-                self.store.delete(record.id)
-                raise
+        except Exception as exc:
+            if created:
+                self._compensate_create(record, exc)
+            raise
         return record
+
+    def _compensate_create(self, record: WorktreeRecord, cause: Exception) -> None:
+        errors: list[str] = []
+        try:
+            self.git.run("worktree", "remove", "--force", record.path)
+            self.git.run("branch", "-D", record.branch, check=False)
+        except Exception as exc:
+            errors.append(str(exc))
+        if not errors:
+            self.store.delete(record.id)
+            return
+        record.state = "orphan"
+        record.error = f"create failed: {cause}; compensation failed: {'; '.join(errors)}"
+        try:
+            self.store.save(record)
+        except Exception as exc:
+            raise RuntimeError(f"Worktree orphan could not be recorded: {exc}") from cause
 
     def inspect(self, record_id: str) -> tuple[bool, int]:
         record = self.store.get(record_id)
@@ -71,6 +90,7 @@ class WorktreeManager:
         self.git.run("worktree", "remove", record.path)
         record.state = "removed"
         self.store.save(record)
+        self._clear_task_binding(record)
 
     def keep(self, record_id: str) -> None:
         record = self.store.get(record_id)
@@ -83,8 +103,20 @@ class WorktreeManager:
             if record.state == "active" and not Path(record.path).exists():
                 record.state = "missing"
                 self.store.save(record)
+                self._clear_task_binding(record)
                 changed.append(record)
+            elif record.state in {"removed", "missing"}:
+                self._clear_task_binding(record)
         return changed
+
+    def _clear_task_binding(self, record: WorktreeRecord) -> None:
+        if self.tasks is None:
+            return
+        task = self.tasks.get(record.task_id)
+        if task.worktree_id != record.id:
+            return
+        task.worktree_id = None
+        self.tasks.save(task)
 
 
 class WorktreeEnvironment(LocalEnvironment):

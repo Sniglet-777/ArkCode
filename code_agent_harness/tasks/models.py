@@ -5,7 +5,9 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
-TaskStatus = Literal["pending", "in_progress", "blocked", "completed"]
+TaskStatus = Literal[
+    "pending", "in_progress", "blocked", "completed", "failed", "cancelled", "timed_out"
+]
 
 
 @dataclass

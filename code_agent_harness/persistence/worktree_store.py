@@ -18,6 +18,7 @@ class WorktreeRecord:
     state: str
     base_commit: str
     lease_until: float | None = None
+    error: str | None = None
 
 
 class WorktreeStore:
