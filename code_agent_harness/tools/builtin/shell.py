@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class RunShellTool:
+    effect = ToolEffect.PROCESS
     name = "run_shell"
     description = "Run a shell command in the workspace."
     input_schema = {
@@ -23,4 +24,3 @@ class RunShellTool:
             content=result.output,
             metadata={"exit_code": result.exit_code, "timed_out": result.timed_out},
         )
-

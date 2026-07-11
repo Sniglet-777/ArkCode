@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class EditFileTool:
+    effect = ToolEffect.WRITE
     name = "edit_file"
     description = "Replace one exact text span in a workspace file."
     input_schema = {
@@ -27,4 +28,3 @@ class EditFileTool:
             return ToolResult(False, f"Text not found in {path}", {"path": path})
         ctx.environment.write_text(path, content.replace(old_text, new_text, 1))
         return ToolResult(True, f"Edited {path}", {"path": path})
-

@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class TodoUpdateTool:
+    effect = ToolEffect.WRITE
     name = "todo_update"
     description = "Replace current session todo items."
     input_schema = {
@@ -35,5 +36,6 @@ class TodoUpdateTool:
         if in_progress > 1:
             return ToolResult(False, "only one todo may be in_progress")
         ctx.todos[:] = items
+        if ctx.todo_store is not None:
+            ctx.todo_store.replace(ctx.session_id, ctx.agent_id, items)
         return ToolResult(True, f"Updated {len(items)} todos", {"count": len(items)})
-

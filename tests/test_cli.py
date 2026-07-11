@@ -1,9 +1,19 @@
 from pathlib import Path
 
+import pytest
+
 from code_agent_harness.cli import build_loop, main, render_command
 from code_agent_harness.environment.base import ProcessResult
 from code_agent_harness.environment.docker import DockerEnvironment
 from code_agent_harness.llm.fake_client import FakeLLMClient
+
+
+def test_test_suite_forces_fake_provider(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "must-not-select-provider")
+
+    loop = build_loop(tmp_path)
+
+    assert isinstance(loop.llm, FakeLLMClient)
 
 
 def test_slash_commands_render_runtime_state(tmp_path: Path) -> None:

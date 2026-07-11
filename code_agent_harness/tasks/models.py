@@ -5,7 +5,10 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
-TaskStatus = Literal["pending", "in_progress", "blocked", "completed"]
+TaskStatus = Literal[
+    "pending", "in_progress", "cancelling", "stuck", "blocked", "completed",
+    "failed", "cancelled", "timed_out",
+]
 
 
 @dataclass
@@ -18,13 +21,24 @@ class Task:
     blocked_by: list[str] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
+    version: int = 0
+    lease_until: float | None = None
+    worktree_id: str | None = None
+    result: str | None = None
+    effects: frozenset[str] = field(default_factory=frozenset)
+    execution_id: str | None = None
+    execution_active: bool = False
 
     @classmethod
-    def create(cls, title: str, description: str = "", blocked_by: list[str] | None = None) -> Task:
+    def create(
+        cls, title: str, description: str = "", blocked_by: list[str] | None = None,
+        effects: frozenset[str] | None = None,
+    ) -> Task:
+        effects = effects if effects is not None else frozenset()
         return cls(
             id=f"task_{uuid.uuid4().hex[:8]}",
             title=title,
             description=description,
             blocked_by=blocked_by or [],
+            effects=effects,
         )
-

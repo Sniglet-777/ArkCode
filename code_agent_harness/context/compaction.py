@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from code_agent_harness.context.invariants import validate_message_invariants
 from code_agent_harness.llm.base import LLMClient, LLMRequest, Message
 from code_agent_harness.persistence.artifact_store import ArtifactStore
 
@@ -110,6 +111,7 @@ class CompactionPipeline:
         if estimate_size(messages) > self.context_limit:
             messages = self.compact_history(messages, model)
 
+        validate_message_invariants(messages)
         return messages
 
     def tool_result_budget(self, messages: list[Message]) -> list[Message]:

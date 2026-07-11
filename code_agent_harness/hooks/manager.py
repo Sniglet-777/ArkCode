@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from code_agent_harness.hooks.payloads import HookResult, HookType
+from code_agent_harness.persistence.redaction import Redactor
 
 HookHandler = Callable[[dict[str, Any]], HookResult]
 
@@ -26,6 +27,7 @@ class HookManager:
 
     def __init__(self) -> None:
         self._hooks: list[HookRegistration] = []
+        self._redactor = Redactor()
 
     def register(self, hook_type: HookType, matcher: str, handler: HookHandler) -> None:
         self._hooks.append(HookRegistration(hook_type, matcher, handler))
@@ -35,13 +37,14 @@ class HookManager:
 
     def run(self, hook_type: HookType, matcher: str, payload: dict[str, Any]) -> list[HookResult]:
         results: list[HookResult] = []
+        safe_payload = self._redactor.redact(payload)
         for hook in self._hooks:
             if hook.hook_type != hook_type:
                 continue
             if hook.matcher not in {"*", matcher}:
                 continue
             try:
-                results.append(hook.handler(payload))
+                results.append(hook.handler(safe_payload))
             except Exception as exc:
                 results.append(HookResult(allow=False, reason=f"Hook failed: {exc}"))
         return results

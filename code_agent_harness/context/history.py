@@ -19,6 +19,10 @@ class HistoryProcessor:
             if len(content) > self.max_message_chars and index not in keep:
                 content = content[: self.max_message_chars] + "\n[truncated]"
             processed.append(
-                Message(role=message.role, content=content, raw_content_blocks=message.raw_content_blocks)
+                Message(
+                    role=message.role,
+                    content=content,
+                    raw_content_blocks=message.raw_content_blocks,
+                )
             )
         return processed

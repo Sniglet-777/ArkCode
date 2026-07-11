@@ -22,7 +22,9 @@ def test_pre_tool_hook_can_block_tool(tmp_path: Path) -> None:
         hooks,
     )
 
-    result = dispatcher.dispatch("read_file", {"path": "x.txt"})
+    from code_agent_harness.runtime.execution_scope import ExecutionScope
+    scope = ExecutionScope("s", "a", tmp_path, frozenset({"read"}), 10, 10)
+    result = dispatcher.dispatch("read_file", {"path": "x.txt"}, scope)
 
     assert result.ok is False
     assert result.content == "blocked"

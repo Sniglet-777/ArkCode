@@ -10,6 +10,12 @@ class PathPolicy:
         self.workspace = workspace.resolve()
 
     def check(self, path: str, *, write: bool) -> PolicyDecision:
+        if "\\" in path:
+            return PolicyDecision(
+                Decision.DENY,
+                "Backslash path separators are not accepted; use workspace-relative POSIX paths.",
+                "high",
+            )
         target = (self.workspace / path).resolve()
         if target != self.workspace and self.workspace not in target.parents:
             return PolicyDecision(Decision.DENY, f"Path escapes workspace: {path}", "high")
@@ -18,4 +24,3 @@ class PathPolicy:
         if target.name == ".env":
             return PolicyDecision(Decision.DENY, "Reading full .env files is blocked.", "medium")
         return PolicyDecision(Decision.ALLOW, "Path allowed.")
-

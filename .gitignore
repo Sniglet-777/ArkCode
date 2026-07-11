@@ -1,14 +1,21 @@
 .env
+.env.*
+!.env.example
+/bootstrap-git-diagnostics.log
 .harness/
+.codex-logs/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
 __pycache__/
-*.pyc
+*.py[cod]
 credentials.json
+secrets.json
 runs/
 *.key
 *.pem
+*.p12
+*.pfx
 
 # IDE
 .vscode/
@@ -24,3 +31,4 @@ Thumbs.db
 dist/
 build/
 *.egg-info/
+.venv/

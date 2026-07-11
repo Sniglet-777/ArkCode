@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class BackgroundRunTool:
+    effect = ToolEffect.PROCESS
     name = "background_run"
     description = "Run a shell command in the background."
     input_schema = {
@@ -25,6 +26,7 @@ class BackgroundRunTool:
 
 
 class BackgroundCheckTool:
+    effect = ToolEffect.READ
     name = "background_check"
     description = "Check a background job status."
     input_schema = {

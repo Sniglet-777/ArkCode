@@ -25,12 +25,18 @@ from code_agent_harness.hooks.payloads import HookResult, HookType
 from code_agent_harness.llm.base import LLMClient
 from code_agent_harness.mcp.adapter import MCPAdapter
 from code_agent_harness.mcp.registry import MCPRegistry
+from code_agent_harness.permissions.approval import InteractiveApprovalBroker
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.persistence.worktree_store import WorktreeStore
+from code_agent_harness.runtime.bounded import BoundedExecutionManager
 from code_agent_harness.runtime.errors import RecoveryConfig
+from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.runtime.loop import AgentLoop
+from code_agent_harness.runtime.services import HarnessServices
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tasks.store import TaskStore
+from code_agent_harness.tasks.todo_store import TodoStore
 from code_agent_harness.tools.base import ToolContext
 from code_agent_harness.tools.builtin import register_builtin_tools
 from code_agent_harness.tools.dispatcher import ToolDispatcher
@@ -46,11 +52,15 @@ def _create_llm_client(config: HarnessConfig) -> LLMClient:
             base_url=config.llm.base_url or None,
             default_model=config.llm.model,
         )
+    elif provider == "openai":
+        from code_agent_harness.llm.openai_client import OpenAIClient
+
+        return OpenAIClient(base_url=config.llm.base_url or None)
     elif provider == "fake":
         from code_agent_harness.llm.fake_client import FakeLLMClient
         return FakeLLMClient()
     else:
-        raise ValueError(f"Unknown LLM provider: {provider}. Use 'anthropic' or 'fake'.")
+        raise ValueError(f"Unknown LLM provider: {provider}. Use 'anthropic', 'openai', or 'fake'.")
 
 
 def _register_default_hooks(hooks: HookManager) -> None:
@@ -99,7 +109,7 @@ def _create_environment(config: HarnessConfig) -> Environment:
     return LocalEnvironment(config.workspace.root, config.runtime.max_tool_output_chars)
 
 
-def build_loop(root: Path | None = None) -> AgentLoop:
+def build_services(root: Path | None = None) -> HarnessServices:
     config = load_config(root)
     llm = _create_llm_client(config)
     environment = _create_environment(config)
@@ -107,15 +117,38 @@ def build_loop(root: Path | None = None) -> AgentLoop:
     transcript = TranscriptStore(config.workspace.root, session.id)
     transcript.append("sandbox_metadata", config.sandbox.metadata())
     task_store = TaskStore(config.workspace.root)
+    todo_store = TodoStore(config.workspace.root)
+    worktree_store = WorktreeStore(config.workspace.root)
     background = BackgroundJobManager(config.workspace.root, environment)
     mcp_registry = MCPRegistry()
-    tool_context = ToolContext(environment, task_store, background, mcp_registry)
+    tool_context = ToolContext(
+        environment,
+        task_store,
+        background,
+        mcp_registry,
+        todo_store=todo_store,
+        session_id=session.id,
+    )
     registry = ToolRegistry()
     registry.register_many(register_builtin_tools())
     hooks = HookManager()
     _register_default_hooks(hooks)
-    policy = PolicyEngine(config.workspace.root)
-    dispatcher = ToolDispatcher(registry, tool_context, policy, hooks, transcript)
+    policy = PolicyEngine(
+        config.workspace.root,
+        default_shell=config.permissions.default_shell,
+        default_write=config.permissions.default_write,
+        network=config.permissions.network,
+    )
+    executions = BoundedExecutionManager()
+    dispatcher = ToolDispatcher(
+        registry,
+        tool_context,
+        policy,
+        hooks,
+        transcript,
+        approval_broker=InteractiveApprovalBroker(),
+        execution_manager=executions,
+    )
     context = ContextManager(
         config.workspace.root,
         config.llm.model,
@@ -127,7 +160,43 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         keep_recent_tool_results=config.context.keep_recent_tool_results,
         persist_threshold=config.context.persist_threshold,
         max_tool_result_budget=config.context.max_tool_result_budget,
+        todo_store=todo_store,
+        session_id=session.id,
     )
+    scope = ExecutionScope(
+        session_id=session.id,
+        agent_id="main",
+        workspace=config.workspace.root,
+        capabilities=frozenset({"read", "write", "process", "network", "external"}),
+        max_turns=config.runtime.max_turns,
+        max_tool_calls=config.runtime.max_turns * 8,
+    )
+    return HarnessServices(
+        config=config,
+        llm=llm,
+        environment=environment,
+        session=session,
+        scope=scope,
+        transcript=transcript,
+        tasks=task_store,
+        todos=todo_store,
+        worktree_store=worktree_store,
+        background=background,
+        mcp_registry=mcp_registry,
+        tool_registry=registry,
+        hooks=hooks,
+        policy=policy,
+        dispatcher=dispatcher,
+        context=context,
+        executions=executions,
+    )
+
+
+def build_loop(
+    root: Path | None = None, services: HarnessServices | None = None
+) -> AgentLoop:
+    services = services or build_services(root)
+    config = services.config
     recovery_config = RecoveryConfig(
         max_retries=config.runtime.max_retries,
         max_consecutive_529=config.runtime.max_consecutive_529,
@@ -135,18 +204,24 @@ def build_loop(root: Path | None = None) -> AgentLoop:
         escalated_max_tokens=config.runtime.escalated_max_tokens,
         fallback_model=config.llm.fallback_model,
     )
-    return AgentLoop(
-        llm,
-        context,
-        dispatcher,
-        registry,
-        hooks,
-        transcript,
-        session=session,
+    loop = AgentLoop(
+        services.llm,
+        services.context,
+        services.dispatcher,
+        services.tool_registry,
+        services.hooks,
+        services.transcript,
+        session=services.session,
         max_turns=config.runtime.max_turns,
         recovery_config=recovery_config,
         default_max_tokens=config.runtime.default_max_tokens,
+        scope=services.scope,
+        execution_manager=services.executions,
     )
+    services.hooks.run(
+        HookType.SESSION_START, "*", {"session_id": services.session.id}
+    )
+    return loop
 
 
 def render_command(loop: AgentLoop, user_input: str) -> str | None:
@@ -200,7 +275,7 @@ def render_command(loop: AgentLoop, user_input: str) -> str | None:
         if registry is None:
             return "MCP registry is not configured."
         if args == ["connect", "mock"]:
-            result = loop.dispatcher.dispatch("mcp_connect", {"server": "mock"})
+            result = loop.dispatcher.dispatch("mcp_connect", {"server": "mock"}, loop.scope)
             if result.ok:
                 loop.registry.register_many(MCPAdapter(registry).tools_for_server("mock"))
             return result.content
@@ -249,6 +324,11 @@ def main() -> None:
             print(result.text)
         print(f"Transcript: {loop.transcript.path}")
     finally:
+        loop.hooks.run(HookType.SESSION_END, "*", {"session_id": loop.session.id})
+        background = loop.dispatcher.context.background
+        if background is not None:
+            background.close()
+        loop.execution_manager.close()
         environment = loop.dispatcher.context.environment
         close = getattr(environment, "close", None)
         if callable(close):

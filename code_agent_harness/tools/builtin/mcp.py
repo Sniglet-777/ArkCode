@@ -4,10 +4,11 @@ from typing import Any
 
 from code_agent_harness.mcp.adapter import MCPAdapter
 from code_agent_harness.mcp.mock_server import MockMCPServer
-from code_agent_harness.tools.base import ToolContext, ToolResult
+from code_agent_harness.tools.base import ToolContext, ToolEffect, ToolResult
 
 
 class MCPConnectTool:
+    effect = ToolEffect.EXTERNAL
     name = "mcp_connect"
     description = "Connect a mock MCP server and expose its tools."
     input_schema = {
@@ -28,6 +29,7 @@ class MCPConnectTool:
 
 
 class MCPStatusTool:
+    effect = ToolEffect.READ
     name = "mcp_status"
     description = "List connected MCP servers."
     input_schema = {"type": "object", "properties": {}}

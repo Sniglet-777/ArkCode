@@ -4,10 +4,11 @@ from typing import Any
 
 from code_agent_harness.llm.base import ToolSpec
 from code_agent_harness.mcp.registry import MCPRegistry
-from code_agent_harness.tools.base import Tool, ToolContext, ToolResult
+from code_agent_harness.tools.base import Tool, ToolContext, ToolEffect, ToolResult
 
 
 class MCPTool(Tool):
+    effect = ToolEffect.EXTERNAL
     def __init__(self, server: str, tool_name: str, spec: ToolSpec, registry: MCPRegistry) -> None:
         self.server = server
         self.tool_name = tool_name
@@ -30,14 +31,18 @@ class MCPAdapter:
 
     def tools_for_server(self, server: str) -> list[MCPTool]:
         client = self.registry.get(server)
+        return self.tools_from_descriptors(server, client.list_tools())
+
+    def tools_from_descriptors(
+        self, server: str, descriptors: list[dict[str, Any]]
+    ) -> list[MCPTool]:
         tools: list[MCPTool] = []
-        for raw in client.list_tools():
+        for raw in descriptors:
             name = str(raw["name"])
             spec = ToolSpec(
                 name=f"mcp__{server}__{name}",
                 description=str(raw.get("description", "")),
-                input_schema=dict(raw.get("input_schema", {})),
+                input_schema=dict(raw.get("inputSchema", raw.get("input_schema", {}))),
             )
             tools.append(MCPTool(server, name, spec, self.registry))
         return tools
-

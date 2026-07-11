@@ -11,6 +11,7 @@ from code_agent_harness.context.prompt import PromptBuilder
 from code_agent_harness.context.repo_map import RepoMapBuilder
 from code_agent_harness.llm.base import LLMClient, LLMRequest, Message, ToolSpec
 from code_agent_harness.tasks.store import TaskStore
+from code_agent_harness.tasks.todo_store import TodoStore
 
 
 @dataclass
@@ -38,6 +39,9 @@ class ContextManager:
         keep_recent_tool_results: int = 4,
         persist_threshold: int = 30_000,
         max_tool_result_budget: int = 200_000,
+        todo_store: TodoStore | None = None,
+        session_id: str = "session",
+        agent_id: str = "main",
     ) -> None:
         self.root = root
         self.model = model
@@ -47,6 +51,9 @@ class ContextManager:
         self.prompt = PromptBuilder()
         self.task_store = task_store
         self.background = background
+        self.todo_store = todo_store
+        self.session_id = session_id
+        self.agent_id = agent_id
         # 当 llm 为 None 时，compaction 的 LLM 摘要功能不可用（仅跳过该层级）
         self.compaction = CompactionPipeline(
             llm=llm,
@@ -65,6 +72,7 @@ class ContextManager:
             repo_map=self.repo_map.build(),
             task_summary=task_summary,
             notifications=notifications,
+            todos=self._todos(),
         )
         return LLMRequest(
             model=self.model,
@@ -95,3 +103,11 @@ class ContextManager:
         if self.background is None:
             return ""
         return "\n".join(note.message for note in self.background.drain_notifications())
+
+    def _todos(self) -> str:
+        if self.todo_store is None:
+            return ""
+        return "\n".join(
+            f"[{item.status}] {item.content}"
+            for item in self.todo_store.list(self.session_id, self.agent_id)
+        )

@@ -11,6 +11,8 @@ class ToolRegistry:
         self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
+        if not hasattr(tool, "effect"):
+            raise ValueError(f"Tool {tool.name} must declare an effect.")
         self._tools[tool.name] = tool
 
     def register_many(self, tools: Sequence[Tool]) -> None:
@@ -22,9 +24,31 @@ class ToolRegistry:
 
     def list_specs(self) -> list[ToolSpec]:
         return [
-            ToolSpec(tool.name, tool.description, tool.input_schema)
+            ToolSpec(
+                tool.name,
+                tool.description,
+                tool.input_schema,
+                str(tool.effect),
+            )
             for tool in sorted(self._tools.values(), key=lambda item: item.name)
         ]
 
     def names(self) -> list[str]:
         return sorted(self._tools)
+
+    def replace_namespace(self, prefix: str, tools: Sequence[Tool]) -> None:
+        replacement = dict(self._tools)
+        for name in list(replacement):
+            if name.startswith(prefix):
+                del replacement[name]
+        for tool in tools:
+            if not tool.name.startswith(prefix):
+                raise ValueError("Dynamic tool is outside its namespace.")
+            replacement[tool.name] = tool
+        self._tools = replacement
+
+    def snapshot(self) -> dict[str, Tool]:
+        return dict(self._tools)
+
+    def replace(self, tools: dict[str, Tool]) -> None:
+        self._tools = dict(tools)

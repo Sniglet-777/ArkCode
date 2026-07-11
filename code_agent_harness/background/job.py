@@ -9,6 +9,7 @@ class JobStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    LOST = "lost"
 
 
 @dataclass
@@ -19,6 +20,9 @@ class BackgroundJob:
     started_at: float = field(default_factory=__import__("time").time)
     finished_at: float | None = None
     result_path: str | None = None
+    owner: str = "main"
+    heartbeat: float | None = None
+    deadline: float | None = None
 
     @classmethod
     def create(cls, command: str) -> BackgroundJob:
