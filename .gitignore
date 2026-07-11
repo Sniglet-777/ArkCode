@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+/bootstrap-git-diagnostics.log
 .harness/
 .codex-logs/
 .mypy_cache/
