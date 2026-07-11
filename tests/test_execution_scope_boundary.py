@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from code_agent_harness.context.manager import ContextManager
 from code_agent_harness.environment.local import LocalEnvironment
 from code_agent_harness.hooks.manager import HookManager
@@ -7,6 +9,7 @@ from code_agent_harness.llm.base import LLMResponse, ToolCall
 from code_agent_harness.llm.fake_client import FakeLLMClient
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.runtime.cancellation import CancellationError
 from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.runtime.loop import AgentLoop
 from code_agent_harness.runtime.models import StopReason
@@ -84,3 +87,20 @@ def test_mcp_effect_uses_same_scope_boundary(tmp_path: Path) -> None:
 
     assert not result.ok
     assert result.metadata["effect"] == "external"
+
+
+def test_cancelled_scope_blocks_new_write_and_shell_side_effects(tmp_path: Path) -> None:
+    scope = ExecutionScope(
+        "s", "root", tmp_path, frozenset({"read", "write", "process"}), 2, 2
+    )
+    loop = _real_loop(tmp_path, [], scope)
+    scope.cancellation.cancel()
+
+    with pytest.raises(CancellationError):
+        loop.dispatcher.dispatch(
+            "write_file", {"path": "late.txt", "content": "bad"}, scope
+        )
+    with pytest.raises(CancellationError):
+        loop.dispatcher.dispatch("run_shell", {"command": "touch shell.txt"}, scope)
+    assert not (tmp_path / "late.txt").exists()
+    assert not (tmp_path / "shell.txt").exists()

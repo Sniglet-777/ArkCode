@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 TaskStatus = Literal[
-    "pending", "in_progress", "blocked", "completed", "failed", "cancelled", "timed_out"
+    "pending", "in_progress", "cancelling", "stuck", "blocked", "completed",
+    "failed", "cancelled", "timed_out",
 ]
 
 
@@ -25,6 +26,8 @@ class Task:
     worktree_id: str | None = None
     result: str | None = None
     effects: frozenset[str] = field(default_factory=frozenset)
+    execution_id: str | None = None
+    execution_active: bool = False
 
     @classmethod
     def create(

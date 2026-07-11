@@ -162,3 +162,24 @@ failed attempts or safety-driven deviations from the teaching source.
   Marker gating was repaired to probe `docker info`; final run is 347 passed,
   5 explicitly skipped. Critical integration 13 passed; CLI/ruff/mypy passed.
 - Status: complete.
+
+## Cancellation Contract Closure
+
+- s20 sources audited: `claim_task`/`complete_task` (`code.py:136-169`),
+  `scan_unclaimed_tasks`/`idle_poll` (`574-619`), `spawn_teammate_thread`
+  (`624-828`), and `start_background_task` (`1285-1307`).
+- Migration classification: claim-before-run and inbox-before-claim ordering are
+  adapted. No cancellation implementation is copied because s20 has no token,
+  deadline acknowledgement, lease, hard runner, or process-tree termination.
+- Harness safety additions: `RunnerMode`, cooperative non-daemon runner handles,
+  hard-runner terminate/grace/kill/wait/close protocol, `cancelling` and `stuck`,
+  persisted execution activity, CAS lifecycle transitions, bounded close health,
+  and rejection of side-effecting deadline work on cooperative runners.
+- Cooperative guarantee: cancellation blocks new scoped LLM/tool effects and
+  requests callback exit; owner/lease release occurs only after observed return.
+  It cannot forcibly terminate Python code that ignores the token.
+- Hard-runner guarantee: the formal boundary requests terminate, waits a finite
+  grace, kills, waits for confirmed exit, and closes resources before release.
+  Concrete process/container adapters remain responsible for whole-tree cleanup.
+- Verification boundary: fake hard runner is covered. Real Docker cancellation
+  and real external process-tree behavior are CANNOT VERIFY on this host.

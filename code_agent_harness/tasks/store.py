@@ -7,7 +7,9 @@ from pathlib import Path
 from code_agent_harness.persistence.json_store import JsonStore
 from code_agent_harness.tasks.models import Task, TaskStatus
 
-_TASK_EFFECTS = frozenset({"read", "write", "process", "network", "external"})
+_TASK_EFFECTS = frozenset(
+    {"read", "write", "shell", "process", "network", "external", "external_side_effect"}
+)
 
 
 class VersionConflict(RuntimeError):
@@ -73,7 +75,12 @@ class TaskStore:
             now = time.time()
             active_lease = task.lease_until is not None and task.lease_until > now
             expired = task.lease_until is not None and task.lease_until <= now
-            if task.status not in ("pending", "in_progress") or (active_lease and not expired):
+            reclaimable = (
+                task.status == "in_progress" and expired and not task.execution_active
+            )
+            if task.status != "pending" and not reclaimable:
+                return None
+            if active_lease:
                 return None
             if expired:
                 task.owner = None
@@ -81,6 +88,7 @@ class TaskStore:
             task.status = "in_progress"
             task.owner = owner
             task.lease_until = now + lease_seconds
+            task.execution_active = True
             self._save_unlocked(task)
             return task
 
@@ -90,5 +98,37 @@ class TaskStore:
             if task.owner != owner or task.status != "in_progress":
                 raise PermissionError("Only the active task owner can renew the lease.")
             task.lease_until = time.time() + lease_seconds
+            self._save_unlocked(task)
+            return task
+
+    def transition(
+        self,
+        task_id: str,
+        *,
+        owner: str,
+        from_statuses: frozenset[TaskStatus],
+        status: TaskStatus,
+        result: str | None = None,
+        release: bool = False,
+        execution_active: bool | None = None,
+    ) -> Task:
+        """Atomically apply an owner-checked task lifecycle transition."""
+        with self.store.locked():
+            task = self.get(task_id)
+            if task.owner != owner or task.status not in from_statuses:
+                raise VersionConflict(
+                    f"Task {task_id} is no longer owned by {owner} in {sorted(from_statuses)}."
+                )
+            task.status = status
+            if result is not None:
+                task.result = result
+            if execution_active is not None:
+                task.execution_active = execution_active
+            if release:
+                if task.execution_active:
+                    raise RuntimeError("Cannot release a task while its runner is active.")
+                task.owner = None
+                task.lease_until = None
+                task.execution_id = None
             self._save_unlocked(task)
             return task

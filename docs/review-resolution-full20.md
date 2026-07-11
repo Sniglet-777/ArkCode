@@ -24,6 +24,8 @@ Status: R5-R8 implemented and locally verified in `feat/full-20-harness`; `main`
 | MCP publication was non-transactional | Registry mutated before discovery completed | `mcp/manager.py` | failure rollback and successful replacement tests | R8 | FIXED |
 | Cron weekday was Python-native | Monday=0 was passed to cron | `scheduler/parser.py` | alias/list/range/step and DOM/DOW tests | R8 | FIXED |
 | Trust closing tags were malformed | Closing tag omitted trust qualifier | `context/sources.py` | paired labels and injection rejection tests | R8 | FIXED |
+| Cooperative timeout released/reclaimed ambiguously | Thread timeout had no persisted execution-liveness contract | `agents/worker.py`, `tasks/models.py`, `tasks/store.py` | uncooperative/cooperative lifecycle and restart tests | cancellation closure | FIXED |
+| Side-effecting deadline could use in-process callback | Runner capability was implicit | `agents/worker.py` | structured effects reject cooperative and accept fake hard runner | cancellation closure | FIXED |
 
 ## Second independent review (R5-R8)
 
@@ -38,11 +40,11 @@ Status: R5-R8 implemented and locally verified in `feat/full-20-harness`; `main`
 | M3 MCP publication and stdio ownership | manager lock, public snapshots/replacement, rollback/replacement tests, process-group termination, pipe close and bounded drainer join | FIXED |
 | M4 cron and context hardening | Sunday aliases across list/range/step, DOM/DOW OR semantics, invalid expressions, and hostile section-name tests | FIXED |
 
-`H1` remains `PARTIALLY FIXED` because the runtime can stop waiting on a blocked
-Python callback, but Python cannot forcibly terminate a non-cooperative thread.
-Providers and tools that require hard cancellation must implement their own
-subprocess, process, or container boundary. The dispatcher no longer releases a
-capability decision or resets scope budgets while such a call is being observed.
+`H1` now has an explicit boundary rather than an implied hard-stop guarantee.
+Python cannot forcibly terminate a non-cooperative thread: its task remains
+`cancelling`/`stuck`, owned, leased, and visible in worker health until observed
+exit. Work requiring hard cancellation must use a process, subprocess, or
+container runner. The dispatcher rejects new effects after scope cancellation.
 
 ## Verification boundary
 

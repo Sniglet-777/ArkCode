@@ -66,7 +66,8 @@ class TaskUpdateTool:
         task_id = str(tool_input["task_id"])
         status = str(tool_input["status"])
         if status not in {
-            "pending", "in_progress", "blocked", "completed", "failed", "cancelled", "timed_out"
+            "pending", "in_progress", "cancelling", "stuck", "blocked",
+            "completed", "failed", "cancelled", "timed_out",
         }:
             return ToolResult(False, f"invalid task status: {status}")
         if status == "in_progress" and not TaskGraph(ctx.task_store).can_start(task_id):

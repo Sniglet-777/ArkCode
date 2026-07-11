@@ -76,7 +76,10 @@ def test_factory_shares_task_and_worktree_stores(tmp_path: Path) -> None:
     worker = harness.get("autonomy")
     assert worker.tasks is harness.dependencies.tasks
     worker.start()
-    assert worker.step() == "completed"
+    # Factory's placeholder callback is cooperative and must not claim a hard
+    # deadline for a write-capable autonomous task.
+    assert worker.step() == "runner_mode_required"
+    assert harness.dependencies.tasks.get(task.id).status == "blocked"
     assert harness.get("teams").worktrees is harness.dependencies.worktree_store
     with pytest.raises(PermissionError):
         harness.get("teams").add_member("fake", frozenset({"write"}), "missing")

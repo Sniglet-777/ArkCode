@@ -72,6 +72,10 @@ def test_expired_lease_reclaimed_and_stale_save_rejected(tmp_path: Path) -> None
     task = store.create("lease")
     claimed = store.claim(task.id, "old", lease_seconds=-1)
     assert claimed is not None
+    # Reclaim requires evidence that the prior execution has stopped; wall-clock
+    # lease expiry alone is not sufficient for an in-process runner.
+    claimed.execution_active = False
+    store.save(claimed)
     reclaimed = store.claim(task.id, "new")
     assert reclaimed is not None and reclaimed.owner == "new"
     stale = store.get(task.id)
