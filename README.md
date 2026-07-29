@@ -10,15 +10,18 @@
 |------|------|
 | `runtime` | Agent 会话管理与工具调用主循环 |
 | `llm` | LLM 提供商抽象层 + `FakeLLMClient`（默认） |
-| `context` | 系统提示组装、记忆存储、历史截断、Python 仓库符号映射 |
+| `context` | 有优先级/信任边界的系统提示组装、todo 注入、历史压缩与仓库符号映射 |
 | `tools` | 工具注册表、调度器、14 个内置工具 |
 | `permissions` | 路径沙箱策略、Shell 命令安全检查 |
 | `hooks` | 生命周期钩子注册与执行（6 种事件类型） |
 | `environment` | 本地工作区文件 I/O 与进程执行边界 |
 | `background` | 异步 Shell 后台任务管理器与通知 |
-| `tasks` | 持久化 JSON 任务存储，支持依赖关系 |
-| `mcp` | Mock MCP 服务端 + 适配器（将 MCP 工具转为内部工具） |
-| `persistence` | 会话日志（JSONL）、制品存储、通用 JSON 存储 |
+| `tasks` | 持久化任务、CAS claim、lease 与 agent-scoped durable todo |
+| `mcp` | stdio JSON-RPC transport、原子工具发布/断开与内部工具适配 |
+| `memory` | 可审核的记忆 catalog、选择与跨 session 召回 |
+| `persistence` | transcript、制品、checkpoint、JSON 原子存储与脱敏 |
+| `agents` / `teams` | 有界 subagent、worktree 隔离、mailbox 与协议状态机 |
+| `scheduler` / `skills` | durable scheduler、可信 skill catalog 与按需加载 |
 | `cli` | 交互式命令行入口 |
 
 ## 内置工具（14 个）
@@ -31,7 +34,7 @@
 | `list_files` | 列出工作区文件 |
 | `search_text` | 全文搜索 |
 | `run_shell` | 执行 Shell 命令 |
-| `todo_update` | 更新内存中的待办列表 |
+| `todo_update` | 更新持久化、按 session/agent 隔离的待办；下一轮自动注入 Prompt |
 | `task_create` | 创建持久化任务 |
 | `task_list` | 列出持久化任务 |
 | `task_update` | 更新任务状态 |
@@ -101,12 +104,22 @@ python -m code_agent_harness.cli
 | `/jobs` | 列出后台任务 |
 | `/tasks` | 列出持久化任务 |
 | `/mcp` | 查看 MCP 服务器状态 |
-| `/mcp connect mock` | 连接 Mock MCP 服务器并注册其工具 |
+| `/mcp connect mock` | 本地 mock 演示；正式 stdio JSON-RPC 连接由 `MCPManager` 配置 |
 | `/memory` | 显示记忆文件路径和内容 |
 | `/compact` | 显示上下文压缩状态 |
 | `/exit` | 退出 CLI |
 
 非斜杠命令输入会通过 Agent 循环发送给 LLM 处理。
+
+## Session、Context 与 Memory
+
+- **Session**：每个 `AgentSession` 保存独立消息历史、执行 scope 和 transcript；checkpoint
+  使用 provider-neutral message schema，进程重启后可恢复，窗口之间不会互相污染。
+- **Context 压缩**：每轮按 token/字符预算处理历史；大工具结果先制品化/截断，再做 micro、
+  snip 或 summary 压缩，同时保持 tool-use/tool-result 成对、不丢失近期目标和失败信息。
+- **Memory 召回**：长期记忆以带来源、scope、置信度、状态和版本的记录管理。候选默认
+  `pending`，经批准后才跨 session 按相关性选择并以受信任边界注入 Prompt；秘密和注入式
+  内容会被拒绝或脱敏，记录可拒绝、删除和回滚。
 
 ## Docker Sandbox
 
@@ -147,8 +160,8 @@ python3 -m pytest tests/test_docker_integration.py -q -s
 ## 测试
 
 ```bash
-# 运行全部测试（12 个测试用例）
-pytest
+# 当前实测：404 passed、5 个 Docker 条件用例 deselected
+HARNESS_PROVIDER=fake python3 -m pytest -q -m 'not docker' -s
 
 # 类型检查（mypy strict 模式）
 mypy code_agent_harness tests
@@ -157,7 +170,8 @@ mypy code_agent_harness tests
 ruff check .
 
 # 一次性运行所有质量门禁
-pytest && mypy code_agent_harness tests && ruff check .
+HARNESS_PROVIDER=fake python3 -m pytest -q -m 'not docker' -s && \
+  mypy code_agent_harness && ruff check code_agent_harness scripts/real_model_e2e.py
 ```
 
 ### 真实模型验收（按需运行）
@@ -186,6 +200,9 @@ python scripts/real_model_e2e.py --provider anthropic --model claude-opus-5 \
 选择工具、生成精确 `path` 参数、接收结果后继续同一 Agent loop、返回答案，并在同一
 session 中完成无需工具的追问。输出的 trace 不包含 API key。
 
+已通过的 Claude 真实模型运行记录见
+[docs/real-model-verification.md](docs/real-model-verification.md)。
+
 ## 配置
 
 通过环境变量或 `.env` 文件配置：
@@ -196,8 +213,10 @@ session 中完成无需工具的追问。输出的 trace 不包含 API key。
 | `HARNESS_MODEL` | 模型名称 | `fake-model` |
 | `HARNESS_WORKSPACE` | 工作区路径 | 当前目录 |
 | `HARNESS_MAX_TURNS` | 最大对话轮次 | `30` |
-| `HARNESS_CONTEXT_LIMIT` | 上下文字符限制 | `100000` |
+| `HARNESS_CONTEXT_LIMIT` | 上下文字符限制 | `120000` |
 | `ANTHROPIC_API_KEY` | Anthropic API Key | — |
+| `ANTHROPIC_AUTH_TOKEN` | Anthropic-compatible 网关认证 token | — |
+| `ANTHROPIC_BASE_URL` / `HARNESS_BASE_URL` | Anthropic-compatible 网关地址 | — |
 | `OPENAI_API_KEY` | OpenAI API Key | — |
 | `HARNESS_SANDBOX` | sandbox backend | `local` |
 
@@ -210,7 +229,7 @@ session 中完成无需工具的追问。输出的 trace 不包含 API key。
 1. 启动 CLI：`python -m code_agent_harness.cli`
 2. `/tools` — 展示运行时工具面
 3. `/hooks` — 展示生命周期钩子
-4. `/mcp connect mock` — 注册外部 Mock 工具
+4. 通过 `MCPManager` 配置 stdio JSON-RPC server；外部 MCP 工具默认走 `ASK` 审批
 5. `/status` — 展示会话追踪和日志位置
 6. 输入普通提示 — 体验 `FakeLLMClient` 循环
 7. 运行质量门禁 — 展示测试覆盖率和类型安全
@@ -222,20 +241,26 @@ Code-Agent-Harness/
 ├── pyproject.toml              # 项目元数据、依赖、工具配置
 ├── .env.example                # 环境变量模板
 ├── README.md                   # 本文件
-├── code_agent_harness/         # 主包（14 个子模块）
+├── code_agent_harness/         # 主包（16 个能力模块）
 │   ├── cli.py                  #   CLI 入口 + build_loop() 工厂
 │   ├── config.py               #   配置加载
+│   ├── agents/                 #   有界 subagent supervisor
 │   ├── background/             #   后台任务管理
 │   ├── context/                #   上下文组装
 │   ├── environment/            #   工作区抽象
 │   ├── hooks/                  #   生命周期钩子
 │   ├── llm/                    #   LLM 提供商抽象
 │   ├── mcp/                    #   MCP 集成
+│   ├── memory/                 #   可审核长期记忆
 │   ├── permissions/            #   权限策略引擎
 │   ├── persistence/            #   持久化层
 │   ├── runtime/                #   Agent 主循环
+│   ├── scheduler/              #   durable cron/schedule
+│   ├── skills/                 #   trusted skill registry
 │   ├── tasks/                  #   任务管理
+│   ├── teams/                  #   mailbox 与团队协议
 │   └── tools/                  #   工具系统 + 内置工具
-├── tests/                      # 测试套件（9 个测试文件）
-└── docs/                       # 设计文档
+├── tests/                      # 44 个 test_*.py 模块；另含 fixtures/conftest
+├── docs/                       # 设计、验收和真实模型报告
+└── scripts/                    # Docker 与真实模型验收入口
 ```
