@@ -174,6 +174,14 @@ AGENTROUTER_API_KEY=... python scripts/real_model_e2e.py \
   --output runs/real-model-e2e.json
 ```
 
+Anthropic-compatible 网关可使用同一脚本：
+
+```bash
+pip install -e '.[anthropic]'
+python scripts/real_model_e2e.py --provider anthropic --model claude-opus-5 \
+  --config-file .env --output runs/claude-opus-5-e2e.json
+```
+
 脚本在临时工作区创建一个只读 fixture，并断言模型：根据 `read_file` 的 JSON Schema
 选择工具、生成精确 `path` 参数、接收结果后继续同一 Agent loop、返回答案，并在同一
 session 中完成无需工具的追问。输出的 trace 不包含 API key。
