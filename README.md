@@ -160,6 +160,24 @@ ruff check .
 pytest && mypy code_agent_harness tests && ruff check .
 ```
 
+### 真实模型验收（按需运行）
+
+默认测试只使用 `FakeLLMClient`，以保证可重复性。需要验证真实模型的 Function Calling
+闭环时，安装 OpenAI-compatible 可选依赖并显式运行下面的付费网络验收；它不会进入默认
+`pytest`。
+
+```bash
+pip install -e '.[openai]'
+AGENTROUTER_API_KEY=... python scripts/real_model_e2e.py \
+  --base-url https://agentrouter.org/v1 \
+  --model gpt-5.6-sol \
+  --output runs/real-model-e2e.json
+```
+
+脚本在临时工作区创建一个只读 fixture，并断言模型：根据 `read_file` 的 JSON Schema
+选择工具、生成精确 `path` 参数、接收结果后继续同一 Agent loop、返回答案，并在同一
+session 中完成无需工具的追问。输出的 trace 不包含 API key。
+
 ## 配置
 
 通过环境变量或 `.env` 文件配置：
