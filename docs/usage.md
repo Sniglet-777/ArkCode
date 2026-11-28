@@ -21,7 +21,7 @@ python -m pip install .
 | Anthropic | `python -m pip install '.[anthropic]'` | `anthropic` | `ANTHROPIC_API_KEY` 或兼容网关的 `ANTHROPIC_AUTH_TOKEN` |
 | OpenAI | `python -m pip install '.[openai]'` | `openai` | `OPENAI_API_KEY` |
 
-将 `HARNESS_MODEL` 设为提供商支持的模型名。在目标代码仓库中运行 `code-agent-harness`。用 `/help` 查看可用命令，用 `/tools` 查看工具，用 `/status` 查看会话 ID 和日志路径。
+将 `HARNESS_MODEL` 设为提供商支持的模型名。在目标代码仓库中运行 `arkcode`。用 `/help` 查看可用命令，用 `/tools` 查看工具，用 `/status` 查看会话 ID 和日志路径。
 
 安装 `.[anthropic]` 后，CLI 也可加载 `.env`。在仓库中运行时，可以复制 [`.env.example`](../.env.example) 为 `.env`，再填写对应变量。环境变量的值优先。
 
@@ -48,7 +48,7 @@ python -m pip install .
 Shell 命令默认在本地工作区执行。设置 `HARNESS_SANDBOX=docker` 可让 `run_shell` 和 `background_run` 在 Docker 中执行。
 
 ```bash
-HARNESS_SANDBOX=docker code-agent-harness
+HARNESS_SANDBOX=docker arkcode
 ```
 
 文件工具仍在宿主工作区执行，继续受路径策略约束。Docker 命令环境默认以非 root 用户运行、关闭网络、移除 Linux capabilities 并启用 `no-new-privileges`。命令受资源、超时和输出长度限制。Docker 不可用时，命令返回错误。

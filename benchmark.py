@@ -1,15 +1,9 @@
-"""Code Agent Harness — Performance Benchmark & Architecture Report.
+"""ArkCode 运行时微基准。
 
-产出可写进简历的量化数据，包括：
-- 架构规模指标（模块/工具/规则/代码行数）
-- 性能基准（dispatch/context/compaction/repomap/transcript 延迟）
-- 上下文压缩管线各层压缩率
-- 安全规则覆盖度
-- SWE-bench 适用性分析
+使用本地合成样本测量工具调度、上下文组装与压缩、AST 仓库映射、轨迹写入、
+记忆读写和预设模型响应下的 Agent 循环。报告同时列出架构指标与权限策略检查结果。
 
-用法:
-    python benchmark.py              # 完整报告
-    python benchmark.py --json       # JSON 输出（便于 CI 集成）
+运行 python benchmark.py 查看文本报告，或加 --json 输出 JSON。
 """
 
 from __future__ import annotations
@@ -19,6 +13,7 @@ import os
 import statistics
 import tempfile
 import time
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,6 +34,7 @@ from code_agent_harness.permissions.path_policy import PathPolicy
 from code_agent_harness.permissions.policy import PolicyEngine
 from code_agent_harness.permissions.shell_policy import ShellPolicy
 from code_agent_harness.persistence.transcript import TranscriptStore
+from code_agent_harness.runtime.execution_scope import ExecutionScope
 from code_agent_harness.runtime.loop import AgentLoop
 from code_agent_harness.runtime.session import AgentSession
 from code_agent_harness.tools.builtin.filesystem import ReadFileTool, WriteFileTool
@@ -116,42 +112,6 @@ def make_large_tool_messages(n: int, size: int = 50000) -> list[Message]:
     return msgs
 
 
-# ── SWE-bench Analysis ───────────────────────────────────────────────
-
-
-def swe_bench_analysis() -> dict[str, object]:
-    """Analyze whether SWE-bench Lite is suitable for this project."""
-    return {
-        "suitable": False,
-        "reasons": [
-            "SWE-bench evaluates end-to-end agents (LLM + harness), not harness engineering quality",
-            "Harness has no real LLM clients — AnthropicClient/OpenAIClient are stubs (raise RuntimeError)",
-            "SWE-bench measures 'can agent solve GitHub issues', not 'is harness well-architected'",
-            "Would require implementing real LLM clients + Docker sandbox + test runner integration",
-            "Harness-specific metrics (dispatch latency, compression ratio, security rules) "
-            "are invisible to SWE-bench scoring",
-        ],
-        "what_swe_bench_measures": {
-            "unit": "issue-level pass rate (%)",
-            "scope": "300 GitHub issues from Python repos",
-            "evaluates": "correct patch generation, not harness internals",
-        },
-        "what_this_benchmark_measures": {
-            "unit": "ms latency, compression ratio, rule coverage",
-            "scope": "harness internals: dispatch, context, compaction, security",
-            "evaluates": "engineering quality of the runtime layer",
-        },
-        "recommendation": (
-            "Use this benchmark for harness engineering metrics. "
-            "Use SWE-bench only after implementing real LLM clients, "
-            "and even then it measures agent+LLM quality, not harness quality. "
-            "For resume, harness-specific metrics (dispatch <1ms, 4-layer compression, "
-            "15 security rules) are more defensible than SWE-bench scores "
-            "which depend heavily on the LLM model choice."
-        ),
-    }
-
-
 # ── Benchmark Suites ─────────────────────────────────────────────────
 
 
@@ -224,12 +184,24 @@ def bench_tool_dispatch(tmp_path: Path) -> BenchmarkResult:
     transcript = TranscriptStore(root, "bench-dispatch")
     tool_ctx = ToolContext(environment=env)
     dispatcher = ToolDispatcher(registry, tool_ctx, policy, hooks, transcript)
+    iterations = 500
+    scope = ExecutionScope(
+        session_id=transcript.session_id,
+        agent_id="main",
+        workspace=root,
+        capabilities=frozenset({"read"}),
+        max_turns=1,
+        max_tool_calls=iterations,
+    )
 
-    stats = timed(lambda: dispatcher.dispatch("read_file", {"path": "test.txt"}), iterations=500)
+    stats = timed(
+        lambda: dispatcher.dispatch("read_file", {"path": "test.txt"}, scope),
+        iterations=iterations,
+    )
 
     return BenchmarkResult("tool_dispatch", {
         **stats,
-        "iterations": 500,
+        "iterations": iterations,
         "pipeline_stages": 5,
     })
 
@@ -606,7 +578,7 @@ def run_all_benchmarks() -> list[BenchmarkResult]:
     results: list[BenchmarkResult] = []
 
     print("═" * 60)
-    print("  Code Agent Harness — Benchmark Report")
+    print("  ArkCode — Benchmark Report")
     print("═" * 60)
 
     # 1. Architecture
@@ -660,7 +632,7 @@ def run_all_benchmarks() -> list[BenchmarkResult]:
 def format_report(results: list[BenchmarkResult]) -> str:
     lines: list[str] = []
     lines.append("═" * 60)
-    lines.append("  Code Agent Harness — Benchmark Report")
+    lines.append("  ArkCode — Benchmark Report")
     lines.append("═" * 60)
 
     for r in results:
@@ -677,17 +649,6 @@ def format_report(results: list[BenchmarkResult]) -> str:
             else:
                 lines.append(f"  {k}: {v}")
 
-    # SWE-bench analysis
-    swe = swe_bench_analysis()
-    lines.append(f"\n{'─' * 60}")
-    lines.append("  SWE-BENCH LITE ANALYSIS")
-    lines.append(f"{'─' * 60}")
-    lines.append(f"  Suitable: {swe['suitable']}")
-    for reason in swe["reasons"]:
-        lines.append(f"  [x] {reason}")
-    lines.append(f"\n  Recommendation:")
-    lines.append(f"  {swe['recommendation']}")
-
     lines.append(f"\n{'═' * 60}")
     return "\n".join(lines)
 
@@ -698,14 +659,13 @@ def main() -> None:
     if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 
-    results = run_all_benchmarks()
-
     if "--json" in sys.argv:
+        with redirect_stdout(sys.stderr):
+            results = run_all_benchmarks()
         output = {r.name: r.metrics for r in results}
-        output["swe_bench_analysis"] = swe_bench_analysis()
         print(json.dumps(output, indent=2, ensure_ascii=False))
     else:
-        print(format_report(results))
+        print(format_report(run_all_benchmarks()))
 
 
 if __name__ == "__main__":
