@@ -150,7 +150,7 @@ def main() -> None:
                     fromfile=f"a/{path}", tofile=f"b/{path}", n=1,
                 ))
 
-            print("ArkCode multi-file repair (scripted FakeLLMClient responses)")
+            print("ArcCode multi-file repair (scripted FakeLLMClient responses)")
             print(f"Test command (both runs): {TEST_INPUT['command']}")
             for phase, output in (
                 ("Before repair (exit 1)", before_tests),

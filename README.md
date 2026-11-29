@@ -1,6 +1,6 @@
-# ArkCode
+# ArcCode
 
-[![CI](https://github.com/Sniglet-777/ArkCode/actions/workflows/test.yml/badge.svg)](https://github.com/Sniglet-777/ArkCode/actions/workflows/test.yml)
+[![CI](https://github.com/Sniglet-777/ArcCode/actions/workflows/test.yml/badge.svg)](https://github.com/Sniglet-777/ArcCode/actions/workflows/test.yml)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue)
 [![mypy strict](https://img.shields.io/badge/mypy-strict-blue)](pyproject.toml)
 [![core deps 0](https://img.shields.io/badge/core%20deps-0-brightgreen)](pyproject.toml)
@@ -60,8 +60,8 @@ flowchart TB
 需要 Python 3.11 或更高版本。以下命令适用于 macOS 和 Linux，Windows 用户见 [PowerShell 安装](docs/usage.md#windows-powershell-安装)。
 
 ```bash
-git clone https://github.com/Sniglet-777/ArkCode.git
-cd ArkCode
+git clone https://github.com/Sniglet-777/ArcCode.git
+cd ArcCode
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -82,13 +82,13 @@ python scripts/demo.py
 按 [模型配置](docs/usage.md#模型配置) 安装所需的可选 SDK（`python -m pip install '.[anthropic]'` 或 `python -m pip install '.[openai]'`）并配置环境变量。进入目标代码仓库后运行以下命令。
 
 ```bash
-arkcode
+arccode
 ```
 
 启用 Docker 命令隔离时，运行以下命令。
 
 ```bash
-HARNESS_SANDBOX=docker arkcode
+HARNESS_SANDBOX=docker arccode
 ```
 
 进入交互后，输入 `/help` 查看内置命令，输入 `/tools` 查看已注册工具，输入 `/status` 查看会话 ID 与轨迹路径。

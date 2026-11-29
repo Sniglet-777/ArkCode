@@ -1,8 +1,8 @@
-# ArkCode 架构设计
+# ArcCode 架构设计
 
 ## 1. 整体分层
 
-ArkCode 将代码 Agent 运行时拆分为四个职责清晰的分层，核心编排层不直接耦合特定模型厂商协议或宿主机执行细节：
+ArcCode 将代码 Agent 运行时拆分为四个职责清晰的分层，核心编排层不直接耦合特定模型厂商协议或宿主机执行细节：
 
 ```mermaid
 flowchart TB

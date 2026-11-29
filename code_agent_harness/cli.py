@@ -306,7 +306,7 @@ def main() -> None:
     loop = build_loop()
     try:
         provider = loop.llm.__class__.__name__
-        print(f"ArkCode (LLM: {provider}). Type /help for commands, /exit to quit.")
+        print(f"ArcCode (LLM: {provider}). Type /help for commands, /exit to quit.")
         while True:
             try:
                 user_input = input("> ").strip()

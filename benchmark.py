@@ -1,4 +1,4 @@
-"""ArkCode 运行时微基准。
+"""ArcCode 运行时微基准。
 
 使用本地合成样本测量工具调度、上下文组装与压缩、AST 仓库映射、轨迹写入、
 记忆读写和预设模型响应下的 Agent 循环。报告同时列出架构指标与权限策略检查结果。
@@ -578,7 +578,7 @@ def run_all_benchmarks() -> list[BenchmarkResult]:
     results: list[BenchmarkResult] = []
 
     print("═" * 60)
-    print("  ArkCode — Benchmark Report")
+    print("  ArcCode — Benchmark Report")
     print("═" * 60)
 
     # 1. Architecture
@@ -632,7 +632,7 @@ def run_all_benchmarks() -> list[BenchmarkResult]:
 def format_report(results: list[BenchmarkResult]) -> str:
     lines: list[str] = []
     lines.append("═" * 60)
-    lines.append("  ArkCode — Benchmark Report")
+    lines.append("  ArcCode — Benchmark Report")
     lines.append("═" * 60)
 
     for r in results:

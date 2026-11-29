@@ -20,7 +20,7 @@ def main() -> None:
         if name.startswith("HARNESS_"):
             del os.environ[name]
 
-    print("ArkCode offline demo (scripted FakeLLMClient responses)")
+    print("ArcCode offline demo (scripted FakeLLMClient responses)")
     with TemporaryDirectory(prefix="code-agent-harness-demo-") as temporary:
         workspace = Path(temporary)
         filename = "calculator.py"

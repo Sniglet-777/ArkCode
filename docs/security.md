@@ -1,8 +1,8 @@
-# ArkCode 安全模型
+# ArcCode 安全模型
 
 ## 1. 安全不变量
 
-ArkCode 将所有会产生外部副作用的工具调用收敛到统一门禁，默认遵循最小权限与失败封闭原则：
+ArcCode 将所有会产生外部副作用的工具调用收敛到统一门禁，默认遵循最小权限与失败封闭原则：
 
 1. **统一门禁链**：每一次外部工具调用都必须依次经过 `ToolDispatcher`、JSON Schema 参数校验、生命周期 Hooks、`PolicyEngine` 与 `ApprovalBroker`。
 2. **一次性审批绑定**：策略判定为 `ASK` 的调用会生成绑定唯一 `request_id`、规范化输入摘要与过期时间的审批请求；在非交互式（non-TTY）环境下默认拒绝执行。
